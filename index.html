@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Dusk Lake Lanterns</title>
-<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk in western Singapore, with two scenes: the west coast port with cranes, mangroves, islands and ships, or Jurong Lake Gardens with a pagoda, arched bridge and Jurong East towers. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
+<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk in western Singapore, with two scenes: the west coast port with cranes, mangroves, islands and ships, or Jurong Lake Gardens with a pagoda, arched bridge and Jurong East towers. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths, with an optional twinkling Christmas tree on the shore. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
 <meta name="theme-color" content="#05060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -97,9 +97,10 @@ input[type=text]{background:rgba(255,255,255,.06);border:1px solid var(--line);b
     <label class="s">Detail <select id="sQual"><option value="low">Low (30 fps)</option><option value="auto">Balanced</option><option value="high">High</option></select><span></span></label>
     <label class="s">Scene <select id="sTheme"><option value="westcoast">West coast port</option><option value="jurong">Jurong Lake Gardens</option></select><span></span></label>
     <label class="chk"><input type="checkbox" id="cSky"> Skyline</label>
-    <label class="chk"><input type="checkbox" id="cStars"> Stars and port lights</label>
+    <label class="chk"><input type="checkbox" id="cStars"> Stars and shore lights</label>
+    <label class="chk"><input type="checkbox" id="cXmas"> Christmas tree and boat decorations</label>
   </div>
-  <div class="keys"><b>F</b> fullscreen · <b>Space</b> pause · <b>B</b> launch boat · <b>D</b> designs · <b>T</b> switch scene · <b>Esc</b> hide</div>
+  <div class="keys"><b>F</b> fullscreen · <b>Space</b> pause · <b>B</b> launch boat · <b>D</b> designs · <b>T</b> switch scene · <b>X</b> Christmas · <b>Esc</b> hide</div>
 </div>
 
 <div id="studio" role="dialog" aria-modal="true" aria-labelledby="stTitle">
@@ -156,7 +157,7 @@ const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Mat
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- settings ----------
-const DEF = { count: 7, speed: 1, size: 1, bright: 0.9, gap: 12, qual: 'auto', theme: 'westcoast', sky: true, stars: true, wake: true, off: [] };
+const DEF = { count: 7, speed: 1, size: 1, bright: 0.9, gap: 12, qual: 'auto', theme: 'westcoast', xmas: true, sky: true, stars: true, wake: true, off: [] };
 let S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem('dl.settings') || '{}')); } catch (e) {}
 const saveS = () => { try { localStorage.setItem('dl.settings', JSON.stringify(S)); } catch (e) {} };
@@ -487,6 +488,72 @@ function buildBackground() {
   }
   // shimmer line at horizon
   x.fillStyle = 'rgba(255,190,140,.10)'; x.fillRect(0, HY, W, 1);
+  tree = null;
+  if (S.xmas) drawTree(x);
+}
+
+// ---------- Christmas tree on the shore ----------
+const XCOL = ['#ffd9a0', '#ff6a5a', '#ffc84a', '#7fe0a0', '#8fb4ff', '#ffd9a0'];
+let xglows = {}, tree = null;
+function colGlow(col) {
+  if (xglows[col]) return xglows[col];
+  const c = mk(32, 32), x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.18, col); g.addColorStop(0.45, col + '55'); g.addColorStop(1, col + '00');
+  x.fillStyle = g; x.fillRect(0, 0, 32, 32); return (xglows[col] = c);
+}
+function drawTree(x) {
+  const u = W / 100, hu = H / 100;
+  const cx = 11 * u, base = HY + hu * 1.2, h = hu * 17, w = h * 0.62;
+  // small near spit of shore the tree stands on
+  x.fillStyle = '#07060f';
+  x.beginPath(); x.moveTo(0, HY + hu * 2.2); x.lineTo(0, HY + hu * 0.2);
+  x.bezierCurveTo(6 * u, HY - hu * 0.6, 16 * u, HY - hu * 0.2, 22 * u, HY + hu * 1.6);
+  x.lineTo(22 * u, HY + hu * 2.2); x.closePath(); x.fill();
+  // reflection of the tree, dim and squashed
+  const tiers = 5;
+  const shape = (flip, a, col) => {
+    x.save(); x.globalAlpha = a; x.fillStyle = col;
+    if (flip) { x.translate(0, base); x.scale(1, -0.6); x.translate(0, -base); }
+    x.fillRect(cx - w * 0.05, base - hu * 1.6, w * 0.1, hu * 1.6);
+    for (let k = 0; k < tiers; k++) {
+      const t0 = k / tiers, yb = base - hu * 1.4 - h * t0 * 0.92, ww = w * (1 - t0 * 0.78) / 2, th = h * 0.32;
+      x.beginPath(); x.moveTo(cx - ww, yb); x.quadraticCurveTo(cx, yb + hu * 0.6, cx + ww, yb); x.lineTo(cx, yb - th); x.closePath(); x.fill();
+    }
+    x.restore();
+  };
+  shape(true, 0.25, '#0a1512');
+  const tg = x.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
+  tg.addColorStop(0, '#08120f'); tg.addColorStop(0.55, '#10241d'); tg.addColorStop(1, '#0a1712');
+  shape(false, 1, tg);
+  // star
+  const sy = base - hu * 1.4 - h * 0.92 * (tiers - 1) / tiers - h * 0.32;
+  x.fillStyle = '#e8c46a'; x.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? hu * 0.45 : hu * 1.1, a = i / 10 * TAU - Math.PI / 2; x.lineTo(cx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+  x.closePath(); x.fill();
+  // spiral garland of bulbs
+  const R = mulberry(1225), bulbs = [], top = sy + hu * 0.8, bot = base - hu * 1.8;
+  const n = 90;
+  for (let i = 0; i < n; i++) {
+    const t = i / n, phi = t * TAU * 6.5, y = lerp(top, bot, t) + (R() - 0.5) * hu * 0.4;
+    const half = w * 0.5 * (0.12 + t * 0.85), d = Math.cos(phi);
+    bulbs.push({ x: cx + Math.sin(phi) * half * 0.92, y, d: 0.35 + 0.65 * (d * 0.5 + 0.5), col: XCOL[Math.floor(R() * XCOL.length)], ph: R() * TAU, sp: 0.8 + R() * 2.2, r: hu * (0.35 + R() * 0.2) });
+  }
+  bulbs.sort((a, b) => a.d - b.d);
+  tree = { cx, sy, base, bulbs, hu };
+}
+function drawTreeLights(t) {
+  if (!tree) return;
+  const { cx, sy, base, bulbs, hu } = tree;
+  for (const b of bulbs) {
+    const tw = 0.55 + 0.45 * Math.sin(t * b.sp + b.ph), a = b.d * tw;
+    const img = colGlow(b.col), r = b.r * (1.6 + tw);
+    ctx.globalAlpha = a * 0.9; ctx.drawImage(img, b.x - r, b.y - r, r * 2, r * 2);
+    const ry = base + (base - b.y) * 0.6;
+    if (ry < H) { ctx.globalAlpha = a * 0.16; ctx.drawImage(img, b.x - r * 1.4 + Math.sin(t * 1.6 + b.ph) * 1.5, ry, r * 2.8, r * 0.7); }
+  }
+  const sr = hu * (3.2 + 0.5 * Math.sin(t * 1.3));
+  ctx.globalAlpha = 0.65; ctx.drawImage(glow, cx - sr, sy - sr, sr * 2, sr * 2);
+  ctx.globalAlpha = 0.18; ctx.drawImage(glow, cx - sr, base + (base - sy) * 0.6 - sr * 0.3, sr * 2, sr * 0.6);
 }
 
 function buildVignette() {
@@ -688,7 +755,7 @@ function spawn(design, onscreen = false) {
     A: rnd(0.02, 0.09) * (bandBot - bandTop), wf: rnd(0.012, 0.035), wph: rnd(0, TAU),
     yd: rnd(-1, 1) * 0.6,
     bph: rnd(0, TAU), bf: rnd(0.7, 1.3), rph: rnd(0, TAU),
-    fl: 1, ft: 1, fn: 0, fph: rnd(0, TAU), age: 0, sprite: null, fade: onscreen ? 0 : 1,
+    fl: 1, ft: 1, fn: 0, fph: rnd(0, TAU), age: 0, sprite: null, fade: onscreen ? 0 : 1, deco: Math.floor(Math.random() * 3), lph: rnd(0, TAU),
   };
   boats.push(b); return b;
 }
@@ -772,6 +839,21 @@ function buildSprite(b) {
   x.moveTo(-s * 0.43, s * 0.1); x.lineTo(s * 0.43, s * 0.1);
   x.moveTo(0, 0); x.lineTo(-s * 0.18, s * 0.2); x.moveTo(0, 0); x.lineTo(s * 0.18, s * 0.2);
   x.stroke();
+  // tiny Christmas touch: holly sprig, red bow or nothing extra
+  if (S.xmas && b.deco < 2) {
+    const hx = (b.deco ? 0.27 : -0.27) * s, hy = s * 0.07;
+    if (b.deco === 0) {
+      x.fillStyle = '#2e5a3c';
+      for (const a of [-0.6, 0.5]) { x.save(); x.translate(hx, hy); x.rotate(a); x.beginPath(); x.ellipse(s * 0.035, 0, s * 0.04, s * 0.016, 0, 0, TAU); x.fill(); x.restore(); }
+      x.fillStyle = '#b3263a';
+      for (const [dx, dy] of [[0, -0.012], [0.014, 0.004], [-0.012, 0.006]]) { x.beginPath(); x.arc(hx + dx * s, hy + dy * s, s * 0.013, 0, TAU); x.fill(); }
+    } else {
+      x.fillStyle = '#a82a36';
+      for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(hx, hy); x.lineTo(hx + sd * s * 0.045, hy - s * 0.025); x.lineTo(hx + sd * s * 0.045, hy + s * 0.022); x.closePath(); x.fill(); }
+      x.beginPath(); x.moveTo(hx - s * 0.01, hy); x.lineTo(hx - s * 0.025, hy + s * 0.05); x.lineTo(hx + s * 0.005, hy + s * 0.01); x.lineTo(hx + s * 0.025, hy + s * 0.05); x.lineTo(hx + s * 0.01, hy); x.fill();
+      x.fillStyle = '#7d1c28'; x.beginPath(); x.arc(hx, hy, s * 0.011, 0, TAU); x.fill();
+    }
+  }
   // waterline darkening
   g = x.createLinearGradient(0, s * 0.12, 0, s * 0.2);
   g.addColorStop(0, 'rgba(10,10,30,0)'); g.addColorStop(1, 'rgba(10,10,30,.5)');
@@ -844,6 +926,14 @@ function drawBoat(b, t) {
   const gr2 = s * 0.32;
   ctx.globalAlpha = 0.5 * f;
   ctx.drawImage(glow, -gr2, sp.topY - gr2 * 0.9, gr2 * 2, gr2 * 2);
+  // tiny fairy lights along the boat rim
+  if (S.xmas) {
+    for (let i = 0; i < 5; i++) {
+      const tw = 0.5 + 0.5 * Math.sin(t * (1.4 + i * 0.37) + b.lph + i * 2.1), r = s * 0.03 * (0.8 + tw * 0.5);
+      ctx.globalAlpha = (0.35 + 0.5 * tw) * b.fade;
+      ctx.drawImage(colGlow(XCOL[(i + b.deco) % 5]), -s * 0.44 + i * s * 0.22 - r, s * 0.005 - r, r * 2, r * 2);
+    }
+  }
   ctx.restore();
 
   // contact ripple at waterline
@@ -893,6 +983,7 @@ function frame(now) {
       }
     }
   }
+  if (S.xmas) drawTreeLights(t);
   // water glints
   const sx = W * 0.5;
   for (const g of glints) {
@@ -969,6 +1060,8 @@ $('sQual').addEventListener('change', e => { S.qual = e.target.value; saveS(); r
 $('sTheme').value = S.theme;
 $('sTheme').addEventListener('change', e => { S.theme = e.target.value; saveS(); buildBackground(); });
 $('cSky').checked = S.sky; $('cSky').addEventListener('change', e => { S.sky = e.target.checked; saveS(); buildBackground(); });
+$('cXmas').checked = S.xmas; $('cXmas').addEventListener('change', e => setXmas(e.target.checked));
+function setXmas(on) { S.xmas = on; $('cXmas').checked = on; saveS(); buildBackground(); for (const b of boats) b.sprite = null; }
 $('cStars').checked = S.stars; $('cStars').addEventListener('change', e => { S.stars = e.target.checked; saveS(); });
 
 // fullscreen
@@ -1010,6 +1103,7 @@ addEventListener('keydown', e => {
   if (k === 'f') toggleFull();
   else if (k === ' ') { e.preventDefault(); paused = !paused; toast(paused ? 'Paused' : 'Drifting'); }
   else if (k === 'b') spawn();
+  else if (k === 'x') { setXmas(!S.xmas); toast(S.xmas ? 'Christmas on' : 'Christmas off'); }
   else if (k === 'd' || k === 'l') openStudio();
   else if (k === 't') { S.theme = S.theme === 'jurong' ? 'westcoast' : 'jurong'; $('sTheme').value = S.theme; saveS(); buildBackground(); toast(S.theme === 'jurong' ? 'Jurong Lake Gardens' : 'West coast port'); }
   else if (k === 'escape' || k === 'h') hidePanel();

@@ -29,7 +29,7 @@ Each device picks up the update on its second visit after the deploy.
 
 ## Controls
 Controls stay hidden until you tap, click or press a key.
-- **F** fullscreen · **Space** pause · **B** launch a boat · **D** lampshade designs · **T** switch scene · **Esc** hide
+- **F** fullscreen · **Space** pause · **B** launch a boat · **D** lampshade designs · **T** switch scene · **X** Christmas on or off · **Esc** hide
 - Sliders for the number of boats, drift speed, boat size, brightness, the gap between launches, and detail
 - **Keep screen awake** uses the Screen Wake Lock API, which needs HTTPS. GitHub Pages provides it.
 
