@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Dusk Lake Lanterns</title>
+<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk on Singapore's west coast, with port cranes, mangroves, distant islands and anchored ships on the horizon. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
+<meta name="theme-color" content="#05060f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--ui:rgba(14,12,28,.86);--line:rgba(255,220,180,.16);--ink:#f3e7d6;--dim:#b9a99a;--warm:#ffb46a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05060f;overflow:hidden;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+body.idle{cursor:none}
+button,input,select{font:inherit;color:inherit}
+button{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:hover{background:rgba(255,200,150,.12)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+button.pri{background:#c9743c;border-color:#e39a5c;color:#1a0f08;font-weight:600}
+button.pri:hover{background:#dc8649}
+#hint{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);font-size:13px;color:rgba(243,231,214,.55);transition:opacity 1.5s;pointer-events:none;white-space:nowrap}
+#hint.gone{opacity:0}
+#panel{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,20px);width:min(760px,calc(100vw - 24px));background:var(--ui);border:1px solid var(--line);border-radius:16px;padding:16px 18px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#panel.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+#panel h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.01em}
+#panel .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#panel .top h1{flex:1 1 auto}
+#panel .btns{display:flex;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 18px}
+label.s{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;font-size:14px;color:var(--dim)}
+label.s output{color:var(--ink);font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+input[type=range]{width:100%;accent-color:var(--warm);height:28px}
+.keys{margin-top:10px;font-size:13px;color:var(--dim)}
+.keys b{color:var(--ink);font-weight:600}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+.chk input{width:20px;height:20px;accent-color:var(--warm)}
+select{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
+select option{background:#151225}
+/* studio */
+#studio{position:fixed;inset:0;background:rgba(4,4,12,.78);display:none;align-items:center;justify-content:center;padding:12px;z-index:5}
+#studio.on{display:flex}
+#studio .box{background:#120f22;border:1px solid var(--line);border-radius:18px;width:min(1080px,100%);max-height:100%;overflow:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+@media(max-width:760px){#studio .box{grid-template-columns:minmax(0,1fr)}}
+#studio h2{font-size:20px;margin:0 0 4px}
+#studio p.sub{margin:0 0 12px;color:var(--dim);font-size:14px}
+#paintWrap{position:relative;aspect-ratio:1;width:100%;max-width:520px;border-radius:12px;overflow:hidden;border:1px solid var(--line);touch-action:none;background:#f3e6cf}
+#paint{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.sw{width:36px;height:36px;min-height:36px;border-radius:50%;padding:0;border:2px solid transparent}
+.sw.sel{border-color:#fff;box-shadow:0 0 0 2px #120f22 inset}
+.tool.sel{background:rgba(255,180,106,.22);border-color:var(--warm)}
+input[type=color]{width:40px;height:40px;border:none;background:none;padding:0}
+input[type=text]{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px;flex:1 1 160px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#preview{width:100%;max-width:360px;aspect-ratio:16/10;border-radius:12px;border:1px solid var(--line);display:block;background:#0a0c1c}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:10px}
+.card{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:6px}
+.card.off{opacity:.45}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:#f3e6cf}
+.card .nm{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .row{gap:4px}
+.card button{padding:4px 8px;min-height:32px;font-size:12px;border-radius:8px;flex:1}
+.card .chk{font-size:12px}
+.card .chk input{width:16px;height:16px}
+.x{position:absolute;top:12px;right:12px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1830;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;font-size:14px}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#panel,#hint{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animated lake at dusk with drifting paper boat lanterns"></canvas>
+<div id="hint">Tap or press any key for controls</div>
+
+<div id="panel" role="region" aria-label="Controls">
+  <div class="top">
+    <h1>Dusk Lake Lanterns</h1>
+    <div class="btns">
+      <button id="bFull">Fullscreen</button>
+      <button id="bWake">Keep screen awake</button>
+      <button id="bLaunch">Launch a boat</button>
+      <button id="bStudio" class="pri">Lampshade designs</button>
+    </div>
+  </div>
+  <div class="grid">
+    <label class="s">Boats <input type="range" id="sCount" min="1" max="16" step="1"><output id="oCount"></output></label>
+    <label class="s">Drift speed <input type="range" id="sSpeed" min="0.3" max="2.5" step="0.1"><output id="oSpeed"></output></label>
+    <label class="s">Boat size <input type="range" id="sSize" min="0.5" max="1.8" step="0.05"><output id="oSize"></output></label>
+    <label class="s">Brightness <input type="range" id="sBright" min="0.25" max="1" step="0.05"><output id="oBright"></output></label>
+    <label class="s">Launch gap <input type="range" id="sGap" min="2" max="40" step="1"><output id="oGap"></output></label>
+    <label class="s">Detail <select id="sQual"><option value="low">Low (30 fps)</option><option value="auto">Balanced</option><option value="high">High</option></select><span></span></label>
+    <label class="chk"><input type="checkbox" id="cSky"> West coast skyline</label>
+    <label class="chk"><input type="checkbox" id="cStars"> Stars and port lights</label>
+  </div>
+  <div class="keys"><b>F</b> fullscreen · <b>Space</b> pause · <b>B</b> launch boat · <b>D</b> designs · <b>Esc</b> hide</div>
+</div>
+
+<div id="studio" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+  <div class="box" style="position:relative">
+    <button class="x" id="stClose" aria-label="Close designs">Close</button>
+    <div>
+      <h2 id="stTitle">Paint a lampshade</h2>
+      <p class="sub">Paint on the paper or upload a picture. The design wraps around the lampshade and glows from inside.</p>
+      <div id="paintWrap"><canvas id="paint" width="512" height="512"></canvas></div>
+      <div class="tools" id="swatches"></div>
+      <div class="tools">
+        <button class="tool sel" data-t="brush">Brush</button>
+        <button class="tool" data-t="wash">Wash</button>
+        <button class="tool" data-t="dots">Dots</button>
+        <button class="tool" data-t="erase">Paper</button>
+        <label class="s" style="flex:1 1 150px">Size <input type="range" id="bSize" min="2" max="70" value="14"><output id="oBSize">14</output></label>
+      </div>
+      <div class="row">
+        <button id="pUndo">Undo</button>
+        <button id="pClear">Clear</button>
+        <button id="pUpload">Upload image</button>
+        <input type="file" id="pFile" accept="image/*" hidden>
+      </div>
+    </div>
+    <div>
+      <h2>Preview</h2>
+      <canvas id="preview" width="720" height="450"></canvas>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="pName" placeholder="Design name" maxlength="40" aria-label="Design name">
+        <button class="pri" id="pSave">Save to the lake</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="pNew">Start a new design</button>
+        <span id="pEditing" style="font-size:13px;color:var(--dim)"></span>
+      </div>
+      <h2 style="margin-top:18px">Designs on the lake</h2>
+      <p class="sub" style="margin:0">Ticked designs float in rotation. Saved designs stay on this device.</p>
+      <div id="gallery"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+{
+// ---------- utilities ----------
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+function mulberry(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- settings ----------
+const DEF = { count: 7, speed: 1, size: 1, bright: 0.9, gap: 12, qual: 'auto', sky: true, stars: true, wake: true, off: [] };
+let S = { ...DEF };
+try { Object.assign(S, JSON.parse(localStorage.getItem('dl.settings') || '{}')); } catch (e) {}
+const saveS = () => { try { localStorage.setItem('dl.settings', JSON.stringify(S)); } catch (e) {} };
+
+// ---------- canvas ----------
+const cv = $('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, HY = 0, bandTop = 0, bandBot = 0;
+let bg = null, vign = null, glow = null, glowRed = null, glowCool = null;
+let stars = [], lights = [], glints = [];
+
+function dprFor() {
+  const d = window.devicePixelRatio || 1;
+  return S.qual === 'low' ? 1 : S.qual === 'high' ? Math.min(d, 2) : Math.min(d, 1.5);
+}
+
+function resize() {
+  W = innerWidth; H = innerHeight; DPR = dprFor();
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  HY = Math.round(H * (W / H < 1.2 ? 0.5 : 0.56));
+  bandTop = HY + (H - HY) * 0.3; bandBot = H - (H - HY) * 0.08;
+  buildGlows(); buildBackground(); buildVignette(); buildGlints();
+  for (const b of boats) b.sprite = null;
+}
+
+function buildGlows() {
+  const g = (r, stops) => {
+    const c = mk(r * 2, r * 2), x = c.getContext('2d');
+    const gr = x.createRadialGradient(r, r, 0, r, r, r);
+    stops.forEach(([o, col]) => gr.addColorStop(o, col));
+    x.fillStyle = gr; x.fillRect(0, 0, r * 2, r * 2); return c;
+  };
+  glow = g(64, [[0, 'rgba(255,190,110,1)'], [0.18, 'rgba(255,150,70,.55)'], [0.45, 'rgba(240,110,50,.18)'], [1, 'rgba(200,80,40,0)']]);
+  glowRed = g(32, [[0, 'rgba(255,90,70,1)'], [0.3, 'rgba(255,50,40,.4)'], [1, 'rgba(255,40,30,0)']]);
+  glowCool = g(32, [[0, 'rgba(255,236,200,1)'], [0.3, 'rgba(255,210,160,.35)'], [1, 'rgba(255,200,150,0)']]);
+}
+
+// ---------- skyline ----------
+function drawSkyline(x, R, lightsOut) {
+  // x: context in CSS px coords. Returns nothing; fills silhouettes at the horizon line HY.
+  const u = W / 100; // 1% width unit
+  const hu = H / 100;
+
+  // far haze islands (southern islands) with refinery
+  x.fillStyle = '#2b2142';
+  x.beginPath(); x.moveTo(4 * u, HY);
+  for (let i = 4; i <= 52; i += 1) {
+    const h = (Math.sin(i * 0.33) * 0.5 + 0.6) * hu * 1.4 * (i < 10 || i > 46 ? 0.4 : 1);
+    x.lineTo(i * u, HY - h);
+  }
+  x.lineTo(52 * u, HY); x.closePath(); x.fill();
+  // refinery towers on island
+  for (let i = 0; i < 14; i++) {
+    const tx = (18 + i * 1.9 + R() * 1.2) * u, th = (1.5 + R() * 3.2) * hu, tw = Math.max(1.2, u * (0.12 + R() * 0.25));
+    x.fillRect(tx, HY - th - hu * 1.2, tw, th + hu * 1.2);
+    if (R() < 0.45) lightsOut.push({ x: tx + tw / 2, y: HY - th - hu * 1.2, k: R() < 0.5 ? 'red' : 'warm', ph: R() * 10, p: 1.8 + R() * 2, s: 0.7 });
+  }
+  // round storage tanks
+  for (let i = 0; i < 6; i++) {
+    const cx = (30 + i * 2.4) * u, r = u * (0.6 + R() * 0.5);
+    x.fillRect(cx - r, HY - hu * 1.9 - r * 0.6, r * 2, r * 0.6 + hu * 0.8);
+  }
+  // flare stack
+  const fx = 43 * u;
+  x.fillRect(fx, HY - hu * 7.5, Math.max(1.5, u * 0.15), hu * 7);
+  lightsOut.push({ x: fx + u * 0.07, y: HY - hu * 7.7, k: 'flare', ph: 0, p: 1, s: 1 });
+
+  // anchored ships near horizon
+  x.fillStyle = '#231b37';
+  const ships = [[8, 3.2], [55, 4.2], [59.5, 2.6]];
+  for (const [sx0, len] of ships) {
+    const sx = sx0 * u, L = len * u, hh = hu * 0.9;
+    x.beginPath(); x.moveTo(sx, HY - hh); x.lineTo(sx + L, HY - hh); x.lineTo(sx + L * 0.96, HY); x.lineTo(sx + L * 0.03, HY); x.fill();
+    // container blocks + bridge
+    for (let k = 0; k < 6; k++) x.fillRect(sx + L * (0.12 + k * 0.11), HY - hh - hu * (0.4 + R() * 0.5), L * 0.1, hu * 0.9);
+    x.fillRect(sx + L * 0.84, HY - hh - hu * 1.8, L * 0.08, hu * 1.8);
+    lightsOut.push({ x: sx + L * 0.88, y: HY - hh - hu * 1.9, k: 'ship', ph: R() * 10, p: 3, s: 0.6 });
+    lightsOut.push({ x: sx + L * 0.05, y: HY - hh - hu * 0.2, k: 'ship', ph: R() * 10, p: 3, s: 0.45 });
+  }
+
+  // Jurong Island chimneys far right, hazy
+  x.fillStyle = '#2a2040';
+  for (let i = 0; i < 7; i++) {
+    const cx = (66 + i * 4.6 + R() * 2) * u, ch = (6 + R() * 6) * hu, cw = Math.max(1.5, u * 0.35);
+    x.fillRect(cx, HY - ch, cw, ch);
+    lightsOut.push({ x: cx + cw / 2, y: HY - ch, k: 'red', ph: R() * 10, p: 2.6 + R(), s: 0.6 });
+  }
+  x.fillRect(64 * u, HY - hu * 1.6, 36 * u, hu * 1.6);
+
+  // Pasir Panjang container port (closer, darker)
+  x.fillStyle = '#130e22';
+  x.fillRect(60 * u, HY - hu * 0.8, 40 * u, hu * 0.8);
+  for (let cx = 61; cx < 100; cx += 0.9 + R() * 0.6) {
+    const stack = 1 + Math.floor(R() * 4);
+    x.fillRect(cx * u, HY - hu * (0.8 + stack * 0.7), u * 0.85, hu * stack * 0.7);
+  }
+  // quay cranes
+  x.strokeStyle = '#130e22'; x.lineCap = 'square';
+  const lw = Math.max(1.2, u * 0.13);
+  for (let i = 0; i < 7; i++) {
+    const cx = (64 + i * 5.2 + R() * 1.2) * u, hc = hu * (12 + R() * 3), legw = u * 1.6;
+    x.lineWidth = lw * 1.4;
+    x.beginPath();
+    // portal legs
+    x.moveTo(cx, HY); x.lineTo(cx, HY - hc * 0.62);
+    x.moveTo(cx + legw, HY); x.lineTo(cx + legw, HY - hc * 0.62);
+    x.moveTo(cx, HY - hc * 0.62); x.lineTo(cx + legw, HY - hc * 0.62);
+    x.moveTo(cx, HY - hc * 0.3); x.lineTo(cx + legw, HY - hc * 0.3);
+    x.stroke();
+    x.lineWidth = lw;
+    x.beginPath();
+    x.moveTo(cx, HY - hc * 0.3); x.lineTo(cx + legw, HY - hc * 0.62);
+    // boom: out over water (to the left) and back-reach
+    const by = HY - hc * 0.7, tip = cx - hc * 0.85, back = cx + legw + hc * 0.3;
+    x.moveTo(tip, by); x.lineTo(back, by);
+    // A-frame apex
+    const ax = cx + legw * 0.5, ay = HY - hc;
+    x.moveTo(cx, HY - hc * 0.62); x.lineTo(ax, ay); x.lineTo(cx + legw, HY - hc * 0.62);
+    // stays
+    x.moveTo(ax, ay); x.lineTo(tip + hc * 0.05, by);
+    x.moveTo(ax, ay); x.lineTo(tip + hc * 0.4, by);
+    x.moveTo(ax, ay); x.lineTo(back, by);
+    x.stroke();
+    // machinery house
+    x.fillStyle = '#130e22'; x.fillRect(cx + legw * 0.6, by - hu * 1.1, legw * 0.9, hu * 1.1);
+    lightsOut.push({ x: ax, y: ay - 2, k: 'red', ph: R() * 10, p: 2.2 + R() * 0.8, s: 1 });
+    lightsOut.push({ x: tip + 2, y: by, k: 'warm', ph: R() * 10, p: 4, s: 0.55 });
+    lightsOut.push({ x: cx + legw * 0.5, y: by + hu * 0.4, k: 'warm', ph: R() * 10, p: 5, s: 0.7 });
+  }
+
+  // West Coast Park / mangrove shore (left, nearest)
+  x.fillStyle = '#0c0a17';
+  x.beginPath(); x.moveTo(0, HY + hu * 0.6);
+  let px = 0;
+  const pts = [];
+  while (px < 26 * u) {
+    const t = px / (26 * u);
+    const base = (1 - t) ** 1.4 * hu * 8.5 + hu * 0.8;
+    const bump = (R() * 0.9 + 0.3) * hu * (2.2 - t * 1.6);
+    pts.push([px, HY - base - bump]);
+    px += u * (0.35 + R() * 0.7);
+  }
+  for (const [a, b] of pts) x.lineTo(a, b);
+  x.lineTo(27 * u, HY); x.lineTo(27 * u, HY + hu * 0.4); x.lineTo(0, HY + hu * 0.6); x.closePath(); x.fill();
+  // rounded canopy puffs
+  for (let i = 0; i < 40; i++) {
+    const t = R(); const cx = t * 24 * u, base = (1 - t) ** 1.4 * hu * 8.5 + hu * 1.2;
+    x.beginPath(); x.arc(cx, HY - base, hu * (0.9 + R() * 1.6) * (1.2 - t * 0.6), 0, TAU); x.fill();
+  }
+  // a few tall rain trees
+  for (let i = 0; i < 4; i++) {
+    const cx = (2 + i * 4.5 + R() * 2) * u, base = HY - hu * (8 - i * 1.6);
+    x.fillRect(cx - u * 0.12, base - hu * 3, u * 0.24, hu * 3.5);
+    x.beginPath(); x.ellipse(cx, base - hu * 3.6, u * 2.2, hu * 1.6, 0, 0, TAU); x.fill();
+  }
+  // mangrove prop roots at waterline
+  x.strokeStyle = '#0c0a17'; x.lineWidth = Math.max(1, u * 0.08);
+  for (let i = 0; i < 46; i++) {
+    const rx = R() * 26 * u, top = HY - hu * (0.5 + R() * 1.5);
+    x.beginPath(); x.moveTo(rx, top); x.quadraticCurveTo(rx + u * (R() - 0.5) * 1.6, HY - hu * 0.3, rx + u * (R() - 0.5) * 2.2, HY + hu * 0.3); x.stroke();
+  }
+  // lamp posts in park
+  for (let i = 0; i < 3; i++) lightsOut.push({ x: (6 + i * 6) * u, y: HY - hu * (1.4 + R()), k: 'warm', ph: R() * 10, p: 6, s: 0.5 });
+}
+
+function buildBackground() {
+  bg = mk(W * DPR, H * DPR);
+  const x = bg.getContext('2d'); x.scale(DPR, DPR);
+  // sky
+  const sk = x.createLinearGradient(0, 0, 0, HY);
+  sk.addColorStop(0, '#060a20'); sk.addColorStop(0.32, '#121538'); sk.addColorStop(0.58, '#2f2550');
+  sk.addColorStop(0.78, '#663c5a'); sk.addColorStop(0.92, '#a6574c'); sk.addColorStop(1, '#c7744a');
+  x.fillStyle = sk; x.fillRect(0, 0, W, HY + 1);
+  // sun afterglow
+  const sx = W * 0.5;
+  let gr = x.createRadialGradient(sx, HY, 0, sx, HY, W * 0.42);
+  gr.addColorStop(0, 'rgba(255,160,90,.38)'); gr.addColorStop(0.4, 'rgba(220,110,80,.14)'); gr.addColorStop(1, 'rgba(160,70,90,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, W, HY);
+  // clouds lit from below
+  const R = mulberry(7);
+  for (let i = 0; i < 9; i++) {
+    const cy = HY * (0.35 + R() * 0.5), cx = R() * W, rw = W * (0.12 + R() * 0.22), rh = H * (0.006 + R() * 0.012);
+    x.save(); x.translate(cx, cy); x.scale(rw / 100, rh / 100);
+    const c = x.createRadialGradient(0, 0, 0, 0, 0, 100);
+    const warm = cy / HY;
+    c.addColorStop(0, `rgba(${Math.round(150 + warm * 90)},${Math.round(80 + warm * 40)},${Math.round(110 - warm * 30)},${0.16 + warm * 0.12})`);
+    c.addColorStop(1, 'rgba(120,60,100,0)');
+    x.fillStyle = c; x.beginPath(); x.arc(0, 0, 100, 0, TAU); x.fill(); x.restore();
+  }
+  // horizon haze
+  gr = x.createLinearGradient(0, HY - H * 0.06, 0, HY + H * 0.02);
+  gr.addColorStop(0, 'rgba(210,130,110,0)'); gr.addColorStop(0.75, 'rgba(210,130,110,.16)'); gr.addColorStop(1, 'rgba(210,130,110,0)');
+  x.fillStyle = gr; x.fillRect(0, HY - H * 0.06, W, H * 0.08);
+
+  // water base
+  const wg = x.createLinearGradient(0, HY, 0, H);
+  wg.addColorStop(0, '#6a3b4f'); wg.addColorStop(0.06, '#43284a'); wg.addColorStop(0.3, '#1b1836'); wg.addColorStop(0.65, '#0c0d22'); wg.addColorStop(1, '#04050d');
+  x.fillStyle = wg; x.fillRect(0, HY, W, H - HY);
+  // afterglow column on water
+  x.save(); x.translate(sx, HY); x.scale(0.28, 1);
+  gr = x.createRadialGradient(0, 0, 0, 0, 0, H - HY);
+  gr.addColorStop(0, 'rgba(255,150,90,.34)'); gr.addColorStop(0.5, 'rgba(200,100,90,.08)'); gr.addColorStop(1, 'rgba(150,70,90,0)');
+  x.fillStyle = gr; x.fillRect(-W * 2, 0, W * 4, H - HY); x.restore();
+
+  // skyline + its reflection
+  lights = [];
+  if (S.sky) {
+    const sl = mk(W * DPR, HY * DPR + H * 0.02 * DPR), sx2 = sl.getContext('2d'); sx2.scale(DPR, DPR);
+    drawSkyline(sx2, mulberry(2025), lights);
+    // reflection: flipped, squashed, faded, broken into strips
+    const strips = 26, refH = HY * 0.55;
+    x.save(); x.globalAlpha = 0.42;
+    for (let i = 0; i < strips; i++) {
+      const t0 = i / strips, t1 = (i + 1) / strips;
+      const srcY1 = HY - t0 * refH, srcY0 = HY - t1 * refH; // source rows going up
+      const dy = HY + t0 * refH * 0.62, dh = refH * 0.62 / strips + 0.5;
+      const off = Math.sin(i * 1.7) * W * 0.002 * (1 + i * 0.2);
+      x.save(); x.translate(0, dy + dh); x.scale(1, -1);
+      x.drawImage(sl, 0, srcY0 * DPR, sl.width, (srcY1 - srcY0) * DPR, off, 0, W, dh);
+      x.restore();
+    }
+    x.restore();
+    x.drawImage(sl, 0, 0, sl.width, sl.height, 0, 0, W, sl.height / DPR);
+  } else {
+    // simple far islands only
+    x.fillStyle = '#2b2142'; x.beginPath(); x.moveTo(0, HY);
+    for (let i = 0; i <= 100; i++) x.lineTo(i * W / 100, HY - (Math.sin(i * 0.21) * 0.5 + 0.5) * H * 0.012);
+    x.lineTo(W, HY); x.fill();
+  }
+  // shimmer line at horizon
+  x.fillStyle = 'rgba(255,190,140,.10)'; x.fillRect(0, HY, W, 1);
+}
+
+function buildVignette() {
+  vign = mk(320, 180);
+  const x = vign.getContext('2d');
+  const g = x.createRadialGradient(160, 80, 40, 160, 90, 210);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(2,2,8,.25)'); g.addColorStop(1, 'rgba(2,2,8,.7)');
+  x.fillStyle = g; x.fillRect(0, 0, 320, 180);
+}
+
+function buildGlints() {
+  const R = mulberry(11);
+  const n = S.qual === 'low' ? 90 : 170;
+  glints = [];
+  for (let i = 0; i < n; i++) {
+    const v = R();
+    glints.push({ u: R(), v, ph: R() * TAU, sp: 0.4 + R() * 1.1, l: 6 + R() * 26, dr: (R() - 0.5) * 0.004 });
+  }
+  stars = [];
+  const Rs = mulberry(5);
+  for (let i = 0; i < 90; i++) stars.push({ x: Rs() * W, y: Rs() ** 1.6 * HY * 0.7, r: Rs() < 0.12 ? 1.6 : 1, ph: Rs() * TAU, sp: 0.3 + Rs() * 1.2, a: 0.15 + Rs() * 0.45 });
+}
+
+// ---------- designs ----------
+const designs = []; // {id,name,kind,img,thumb}
+let userCounter = 0;
+
+function paintedDesign(fn, seed) {
+  const c = mk(256, 256), x = c.getContext('2d'), R = mulberry(seed);
+  x.fillStyle = '#f2e4cb'; x.fillRect(0, 0, 256, 256);
+  // paper fibres
+  for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(120,90,60,${R() * 0.05})`; x.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1); }
+  fn(x, R);
+  return c;
+}
+function blob(x, R, cx, cy, r, col, a = 0.55, n = 3) {
+  for (let k = 0; k < n; k++) {
+    x.globalAlpha = a / n * 1.6; x.fillStyle = col; x.beginPath();
+    const pts = 9;
+    for (let i = 0; i <= pts; i++) {
+      const t = i / pts * TAU, rr = r * (0.82 + R() * 0.3);
+      const px = cx + Math.cos(t) * rr, py = cy + Math.sin(t) * rr;
+      i ? x.lineTo(px, py) : x.moveTo(px, py);
+    }
+    x.closePath(); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+function brushLine(x, R, pts, w, col, a = 0.8) {
+  x.strokeStyle = col; x.lineCap = 'round'; x.lineJoin = 'round';
+  for (let k = 0; k < 2; k++) {
+    x.globalAlpha = a * (k ? 0.5 : 1); x.lineWidth = w * (k ? 1.6 : 1);
+    x.beginPath();
+    pts.forEach(([px, py], i) => { const jx = px + (R() - 0.5) * w * 0.3, jy = py + (R() - 0.5) * w * 0.3; i ? x.lineTo(jx, jy) : x.moveTo(jx, jy); });
+    x.stroke();
+  }
+  x.globalAlpha = 1;
+}
+const BUILTIN = [
+  ['Orchid', 3, (x, R) => {
+    for (let i = 0; i < 7; i++) {
+      const cx = 20 + R() * 216, cy = 20 + R() * 216;
+      for (let p = 0; p < 5; p++) { const a = p / 5 * TAU + R(); blob(x, R, cx + Math.cos(a) * 18, cy + Math.sin(a) * 18, 15, p % 2 ? '#a3328f' : '#c24aa6'); }
+      blob(x, R, cx, cy, 7, '#f0c23b', 0.8);
+    }
+    for (let i = 0; i < 6; i++) brushLine(x, R, [[R() * 256, 256], [R() * 256, 180], [R() * 256, 120]], 4, '#3d7a4a', 0.6);
+  }],
+  ['Kelong waves', 4, (x, R) => {
+    for (let row = 0; row < 9; row++) {
+      const y0 = 14 + row * 29, pts = [];
+      for (let i = 0; i <= 16; i++) pts.push([i * 16, y0 + Math.sin(i * 0.9 + row) * 8]);
+      brushLine(x, R, pts, 6, row % 3 === 0 ? '#1d6f86' : row % 3 === 1 ? '#2a9d8f' : '#2b3a8c', 0.75);
+    }
+  }],
+  ['Peranakan tile', 9, (x, R) => {
+    for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) {
+      const cx = 32 + gx * 64, cy = 32 + gy * 64;
+      x.save(); x.translate(cx, cy);
+      for (let p = 0; p < 4; p++) { x.rotate(TAU / 4); blob(x, R, 0, -17, 12, '#d9578a', 0.7, 2); }
+      for (let p = 0; p < 4; p++) { x.rotate(TAU / 4); blob(x, R, 22, 22, 7, '#2a9d8f', 0.7, 2); }
+      blob(x, R, 0, 0, 8, '#e9c46a', 0.9, 2);
+      x.restore();
+    }
+  }],
+  ['Night stars', 21, (x, R) => {
+    x.globalAlpha = 0.85; x.fillStyle = '#26306e'; x.fillRect(0, 0, 256, 256); x.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) blob(x, R, R() * 256, R() * 256, 60, '#3a3f8f', 0.4);
+    for (let i = 0; i < 40; i++) blob(x, R, R() * 256, R() * 256, 2 + R() * 4, '#f2cf6b', 0.9, 1);
+    blob(x, R, 190, 60, 22, '#f7e3a0', 0.9, 2); blob(x, R, 200, 52, 20, '#26306e', 0.95, 2);
+  }],
+  ['Mangrove leaves', 14, (x, R) => {
+    for (let i = 0; i < 22; i++) {
+      const cx = R() * 256, cy = R() * 256, a = R() * TAU;
+      x.save(); x.translate(cx, cy); x.rotate(a); x.scale(1, 0.45);
+      blob(x, R, 0, 0, 22, i % 3 ? '#4f8a3c' : '#2f6b4a', 0.75, 2); x.restore();
+    }
+    for (let i = 0; i < 5; i++) brushLine(x, R, [[R() * 256, 0], [R() * 256, 128], [R() * 256, 256]], 3, '#6b4a2b', 0.5);
+  }],
+  ['Batik suns', 33, (x, R) => {
+    for (let i = 0; i < 9; i++) {
+      const cx = 28 + (i % 3) * 100 + R() * 10, cy = 28 + Math.floor(i / 3) * 100 + R() * 10;
+      for (let r = 4; r > 0; r--) blob(x, R, cx, cy, r * 9, ['#f2a531', '#e8684a', '#b3263a', '#f2a531'][r - 1], 0.5, 2);
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; blob(x, R, cx + Math.cos(a) * 44, cy + Math.sin(a) * 44, 3, '#7a2030', 0.8, 1); }
+    }
+  }],
+  ['Koi', 45, (x, R) => {
+    for (let i = 0; i < 5; i++) {
+      const cx = 30 + R() * 196, cy = 30 + R() * 196, a = R() * TAU;
+      x.save(); x.translate(cx, cy); x.rotate(a);
+      blob(x, R, 0, 0, 16, '#e8684a', 0.75, 2); blob(x, R, -20, 0, 10, '#e8684a', 0.6, 2);
+      blob(x, R, -34, 0, 9, '#f2a531', 0.5, 2); blob(x, R, 6, -3, 6, '#f6efe2', 0.8, 1);
+      x.restore();
+    }
+    for (let i = 0; i < 4; i++) brushLine(x, R, [[0, R() * 256], [128, R() * 256], [256, R() * 256]], 2, '#1d6f86', 0.35);
+  }],
+];
+function thumbOf(c) { try { return c.toDataURL('image/png'); } catch (e) { return ''; } }
+for (const [name, seed, fn] of BUILTIN) {
+  const img = paintedDesign(fn, seed);
+  designs.push({ id: 'b:' + name, name, kind: 'builtin', img, thumb: '' });
+}
+const enabledDesigns = () => designs.filter(d => !S.off.includes(d.id));
+
+// ---------- IndexedDB ----------
+let dbp = null;
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('dusk-lake', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('designs', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+  return dbp;
+}
+async function dbAll() { const d = await db(); return new Promise((res, rej) => { const q = d.transaction('designs').objectStore('designs').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function dbPut(rec) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('designs', 'readwrite'); t.objectStore('designs').put(rec); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function dbDel(id) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('designs', 'readwrite'); t.objectStore('designs').delete(id); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+
+function blobToCanvas(blob, size = 256) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { const c = mk(size, size), x = c.getContext('2d'); coverDraw(x, im, size, size); URL.revokeObjectURL(url); res(c); };
+    im.onerror = e => { URL.revokeObjectURL(url); rej(e); };
+    im.src = url;
+  });
+}
+function coverDraw(x, im, w, h) {
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+  const s = Math.max(w / iw, h / ih), dw = iw * s, dh = ih * s;
+  x.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+async function loadUserDesigns() {
+  try {
+    const all = await dbAll();
+    all.sort((a, b) => a.created - b.created);
+    for (const r of all) {
+      try { const img = await blobToCanvas(r.blob); designs.push({ id: r.id, name: r.name, kind: 'user', img, blob: r.blob, created: r.created }); } catch (e) {}
+    }
+  } catch (e) { /* storage unavailable: builtins only */ }
+  renderGallery();
+}
+
+// ---------- boats ----------
+const boats = [];
+let lastDesign = null, nextSpawn = 0, clock = 0;
+
+function pickDesign() {
+  const pool = enabledDesigns();
+  if (!pool.length) return designs[0];
+  // user designs weighted x3 so contributions show up often
+  const weighted = [];
+  for (const d of pool) { const w = d.kind === 'user' ? 3 : 1; for (let i = 0; i < w; i++) weighted.push(d); }
+  let d, tries = 0;
+  do { d = weighted[Math.floor(Math.random() * weighted.length)]; } while (pool.length > 1 && d === lastDesign && ++tries < 8);
+  // avoid duplicates on screen when possible
+  if (pool.length > boats.length && boats.some(b => b.design === d)) {
+    const free = pool.filter(p => !boats.some(b => b.design === p));
+    if (free.length) d = free[Math.floor(Math.random() * free.length)];
+  }
+  lastDesign = d; return d;
+}
+
+function sizeAt(y) {
+  const v = clamp((y - bandTop) / (bandBot - bandTop), 0, 1);
+  return lerp(H * 0.09, H * 0.2, v) * S.size;
+}
+
+function spawn(design, onscreen = false) {
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  let y = rnd(bandTop, bandBot), tries = 0;
+  while (tries++ < 12 && boats.some(b => Math.abs(b.by - y) < sizeAt(y) * 0.55 && (onscreen || Math.abs(b.x - (dir > 0 ? 0 : W)) < W * 0.35))) y = rnd(bandTop, bandBot);
+  const s = sizeAt(y);
+  const b = {
+    design: design || pickDesign(), dir, by: y, s,
+    x: onscreen ? rnd(W * 0.1, W * 0.9) : dir > 0 ? -s * 0.8 : W + s * 0.8,
+    v: rnd(0.55, 1.35) * (s / 100) * 11, // px/s
+    A: rnd(0.02, 0.09) * (bandBot - bandTop), wf: rnd(0.012, 0.035), wph: rnd(0, TAU),
+    yd: rnd(-1, 1) * 0.6,
+    bph: rnd(0, TAU), bf: rnd(0.7, 1.3), rph: rnd(0, TAU),
+    fl: 1, ft: 1, fn: 0, fph: rnd(0, TAU), age: 0, sprite: null, fade: onscreen ? 0 : 1,
+  };
+  boats.push(b); return b;
+}
+
+// boat sprite: hull + lampshade with design, rendered once
+function shadeTex(design, w, h) {
+  const c = mk(w, h), x = c.getContext('2d');
+  x.fillStyle = '#ffcf8a'; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'multiply';
+  coverDraw(x, design.img, w, h);
+  x.globalAlpha = 0.35; coverDraw(x, design.img, w, h); x.globalAlpha = 1;
+  x.globalCompositeOperation = 'source-over';
+  // inner light bloom (backlit paper)
+  let g = x.createRadialGradient(w / 2, h * 0.62, 0, w / 2, h * 0.62, w * 0.7);
+  g.addColorStop(0, 'rgba(255,214,150,.2)'); g.addColorStop(1, 'rgba(255,170,90,0)');
+  x.globalCompositeOperation = 'screen'; x.fillStyle = g; x.fillRect(0, 0, w, h);
+  // cylinder shading
+  x.globalCompositeOperation = 'source-over';
+  g = x.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, 'rgba(40,15,20,.55)'); g.addColorStop(0.22, 'rgba(40,15,20,.08)'); g.addColorStop(0.5, 'rgba(0,0,0,0)');
+  g.addColorStop(0.78, 'rgba(40,15,20,.1)'); g.addColorStop(1, 'rgba(40,15,20,.6)');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  return c;
+}
+
+function buildSprite(b) {
+  const s = b.s * DPR;
+  const sw = Math.ceil(s * 1.08), sh = Math.ceil(s * 0.76);
+  const ox = sw / 2, oy = s * 0.5; // deck line
+  const c = mk(sw, sh), x = c.getContext('2d');
+  x.translate(ox, oy);
+  // back inner wall of boat
+  let g = x.createLinearGradient(0, -s * 0.06, 0, s * 0.02);
+  g.addColorStop(0, '#b8977a'); g.addColorStop(1, '#6e5a5c');
+  x.fillStyle = g;
+  x.beginPath(); x.moveTo(-s * 0.4, s * 0.01); x.lineTo(-s * 0.34, -s * 0.05); x.lineTo(s * 0.34, -s * 0.05); x.lineTo(s * 0.4, s * 0.01); x.closePath(); x.fill();
+  // tealight cup glint
+  x.fillStyle = '#9aa0a8'; x.fillRect(-s * 0.1, -s * 0.03, s * 0.2, s * 0.05);
+
+  // lampshade
+  const bw = s * 0.36, tw = s * 0.28, top = -s * 0.45, bot = s * 0.03, rimH = s * 0.028;
+  const tex = shadeTex(b.design, Math.ceil(bw), Math.ceil(bot - top));
+  x.save();
+  x.beginPath();
+  x.moveTo(-tw / 2, top); x.lineTo(tw / 2, top);
+  x.lineTo(bw / 2, bot); x.ellipse(0, bot, bw / 2, rimH * 1.2, 0, 0, Math.PI); x.lineTo(-tw / 2, top);
+  x.closePath(); x.clip();
+  x.drawImage(tex, -bw / 2, top, bw, bot - top + rimH * 1.2);
+  x.restore();
+  // shade top opening, lit inside
+  x.fillStyle = '#ffdca0';
+  x.beginPath(); x.ellipse(0, top, tw / 2, rimH, 0, 0, TAU); x.fill();
+  x.fillStyle = 'rgba(255,240,200,.9)';
+  x.beginPath(); x.ellipse(0, top + rimH * 0.2, tw / 2.6, rimH * 0.55, 0, 0, TAU); x.fill();
+  x.strokeStyle = 'rgba(90,40,30,.5)'; x.lineWidth = Math.max(1, s * 0.006);
+  x.beginPath(); x.ellipse(0, top, tw / 2, rimH, 0, 0, TAU); x.stroke();
+
+  // hull front face
+  g = x.createLinearGradient(0, 0, 0, s * 0.2);
+  g.addColorStop(0, '#d9bf9e'); g.addColorStop(0.5, '#9a8478'); g.addColorStop(1, '#4a3e4a');
+  x.fillStyle = g;
+  x.beginPath(); x.moveTo(-s * 0.5, 0); x.lineTo(s * 0.5, 0); x.lineTo(s * 0.35, s * 0.2); x.lineTo(-s * 0.35, s * 0.2); x.closePath(); x.fill();
+  // warm light spill on hull from lantern
+  g = x.createRadialGradient(0, -s * 0.02, 0, 0, -s * 0.02, s * 0.42);
+  g.addColorStop(0, 'rgba(255,190,110,.55)'); g.addColorStop(1, 'rgba(255,150,80,0)');
+  x.fillStyle = g; x.fill();
+  // folded peaks (bow & stern)
+  for (const sd of [-1, 1]) {
+    g = x.createLinearGradient(sd * s * 0.5, 0, sd * s * 0.17, 0);
+    g.addColorStop(0, '#ad937e'); g.addColorStop(1, '#e8cfab');
+    x.fillStyle = g;
+    x.beginPath(); x.moveTo(sd * s * 0.5, 0); x.lineTo(sd * s * 0.4, -s * 0.21); x.lineTo(sd * s * 0.17, 0); x.closePath(); x.fill();
+    // inner fold shadow
+    x.fillStyle = 'rgba(90,60,60,.22)';
+    x.beginPath(); x.moveTo(sd * s * 0.4, -s * 0.21); x.lineTo(sd * s * 0.17, 0); x.lineTo(sd * s * 0.3, 0); x.closePath(); x.fill();
+  }
+  // crease lines
+  x.strokeStyle = 'rgba(80,55,55,.35)'; x.lineWidth = Math.max(1, s * 0.006);
+  x.beginPath();
+  x.moveTo(-s * 0.5, 0); x.lineTo(s * 0.5, 0);
+  x.moveTo(-s * 0.43, s * 0.1); x.lineTo(s * 0.43, s * 0.1);
+  x.moveTo(0, 0); x.lineTo(-s * 0.18, s * 0.2); x.moveTo(0, 0); x.lineTo(s * 0.18, s * 0.2);
+  x.stroke();
+  // waterline darkening
+  g = x.createLinearGradient(0, s * 0.12, 0, s * 0.2);
+  g.addColorStop(0, 'rgba(10,10,30,0)'); g.addColorStop(1, 'rgba(10,10,30,.5)');
+  x.fillStyle = g; x.beginPath(); x.moveTo(-s * 0.4, s * 0.12); x.lineTo(s * 0.4, s * 0.12); x.lineTo(s * 0.35, s * 0.2); x.lineTo(-s * 0.35, s * 0.2); x.fill();
+
+  // additive shade mask for flicker brightness
+  const m = mk(sw, sh), mx = m.getContext('2d');
+  mx.translate(ox, oy);
+  mx.fillStyle = 'rgba(255,170,90,1)';
+  mx.beginPath(); mx.moveTo(-tw / 2, top); mx.lineTo(tw / 2, top); mx.lineTo(bw / 2, bot); mx.lineTo(-bw / 2, bot); mx.closePath(); mx.fill();
+  b.sprite = { c, m, ox: ox / DPR, oy: oy / DPR, w: sw / DPR, h: sh / DPR, lampY: (top + bot) / 2 / DPR, topY: top / DPR };
+}
+
+function updateFlicker(b, dt) {
+  b.fn -= dt;
+  if (b.fn <= 0) {
+    // LED tealight: jittery small dips, occasional deeper dip
+    b.ft = Math.random() < 0.06 ? rnd(0.55, 0.72) : rnd(0.82, 1.06);
+    b.fn = rnd(0.05, 0.22);
+  }
+  b.fl += (b.ft - b.fl) * Math.min(1, dt * 14);
+}
+
+function drawBoat(b, t) {
+  if (!b.sprite) buildSprite(b);
+  const sp = b.sprite, s = b.s;
+  const y = b.y + Math.sin(t * 1.1 * b.bf + b.bph) * s * 0.012;
+  const rot = Math.sin(t * 0.8 * b.bf + b.rph) * 0.035;
+  const f = b.fl * b.fade * (reduced ? 0.95 : 1);
+  const wl = y + s * 0.16; // waterline
+
+  // --- reflection ---
+  ctx.save();
+  ctx.globalAlpha = 0.3 * b.fade;
+  const slices = 7, srcTop = sp.oy * DPR - s * 0.45 * DPR, srcBot = sp.oy * DPR + s * 0.16 * DPR;
+  const sliceH = (srcBot - srcTop) / slices;
+  for (let k = 0; k < slices; k++) {
+    // k=0 is the row just above the waterline
+    const sy = srcBot - (k + 1) * sliceH;
+    const dy = wl + k * (sliceH / DPR) * 0.78;
+    const off = Math.sin(t * 1.6 + k * 0.9 + b.bph) * s * 0.012 * (k + 1) * 0.5;
+    ctx.save(); ctx.translate(b.x + off, dy + (sliceH / DPR) * 0.78); ctx.rotate(-rot * 0.6); ctx.scale(1, -0.78);
+    ctx.drawImage(sp.c, 0, sy, sp.c.width, sliceH, -sp.ox, 0, sp.w, sliceH / DPR);
+    ctx.restore();
+  }
+  ctx.restore();
+  // lantern glow reflection, broken into shimmering dashes
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 7; j++) {
+    const ry = wl + s * (0.08 + j * 0.075);
+    const ww = s * (0.42 - j * 0.035) * (0.75 + 0.35 * Math.sin(t * 2.3 + j * 1.3 + b.bph));
+    const hh = s * 0.05;
+    ctx.globalAlpha = Math.max(0, (0.34 - j * 0.04)) * f;
+    ctx.drawImage(glow, b.x - ww / 2 + Math.sin(t * 1.7 + j) * s * 0.03, ry - hh / 2, ww, hh);
+  }
+  ctx.restore();
+
+  // --- boat ---
+  ctx.save();
+  ctx.translate(b.x, y); ctx.rotate(rot);
+  ctx.globalAlpha = b.fade;
+  ctx.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = clamp((f - 0.6) * 0.3, 0, 0.14);
+  ctx.drawImage(sp.m, -sp.ox, -sp.oy, sp.w, sp.h);
+  // halo around lantern
+  const gr = s * 1.05 * (0.9 + f * 0.15);
+  ctx.globalAlpha = 0.28 * f;
+  ctx.drawImage(glow, -gr, sp.lampY - gr, gr * 2, gr * 2);
+  const gr2 = s * 0.32;
+  ctx.globalAlpha = 0.5 * f;
+  ctx.drawImage(glow, -gr2, sp.topY - gr2 * 0.9, gr2 * 2, gr2 * 2);
+  ctx.restore();
+
+  // contact ripple at waterline
+  ctx.save(); ctx.globalAlpha = 0.16 * b.fade; ctx.strokeStyle = '#ffcf9a'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(b.x, wl + s * 0.01, s * 0.42, s * 0.025, 0, 0, Math.PI); ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- frame ----------
+let paused = false, last = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const minDt = S.qual === 'low' ? 1000 / 31 : 0;
+  if (now - last < minDt) return;
+  let dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (paused) dt = 0;
+  clock += dt;
+  const t = clock * (reduced ? 0.5 : 1);
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bg, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  // stars + lights
+  ctx.globalCompositeOperation = 'lighter';
+  if (S.stars) {
+    ctx.fillStyle = '#fff1dc';
+    for (const st of stars) {
+      ctx.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t * st.sp + st.ph)) * (1 - st.y / HY);
+      ctx.fillRect(st.x, st.y, st.r, st.r);
+    }
+    for (const L of lights) {
+      let a, img = glowCool, r = 4 * L.s;
+      if (L.k === 'red') { const ph = ((t + L.ph) % L.p) / L.p; a = ph < 0.25 ? Math.sin(ph / 0.25 * Math.PI) : 0; img = glowRed; r = 7 * L.s; }
+      else if (L.k === 'flare') { a = 0.65 + 0.2 * Math.sin(t * 5.1) + 0.15 * Math.sin(t * 11.7); img = glow; r = 9; }
+      else a = 0.55 + 0.15 * Math.sin(t * 0.7 + L.ph);
+      if (a <= 0.01) continue;
+      ctx.globalAlpha = a * 0.9; ctx.drawImage(img, L.x - r, L.y - r, r * 2, r * 2);
+      // reflection streak
+      const ry = HY + (HY - L.y) * 0.62;
+      if (ry < H) {
+        ctx.globalAlpha = a * 0.22;
+        for (let j = 0; j < 3; j++) {
+          const yy = ry + j * 3 - 3, ww = r * (1.6 + Math.sin(t * 2 + j + L.ph));
+          ctx.drawImage(img, L.x - ww / 2 + Math.sin(t * 1.3 + j * 2 + L.ph) * 1.5, yy, ww, 2);
+        }
+      }
+    }
+  }
+  // water glints
+  const sx = W * 0.5;
+  for (const g of glints) {
+    g.u += g.dr * dt; if (g.u < 0) g.u += 1; if (g.u > 1) g.u -= 1;
+    const a = Math.sin(t * g.sp + g.ph); if (a <= 0.15) continue;
+    const v = g.v * g.v, y = HY + 2 + (H - HY - 2) * v, x = g.u * W;
+    const near = Math.exp(-(((x - sx) / (W * (0.08 + v * 0.12))) ** 2));
+    const len = g.l * (0.3 + v * 1.6) * (0.8 + near * 0.8);
+    ctx.globalAlpha = a * a * a * (0.1 + near * 0.35) * (1 - v * 0.55);
+    ctx.fillStyle = near > 0.3 ? '#ffb07a' : '#b39ad0';
+    ctx.fillRect(x - len / 2, y, len, 0.8 + v * 1.4);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+
+  // boats
+  if (!paused) {
+    nextSpawn -= dt;
+    if (nextSpawn <= 0) {
+      if (boats.length < S.count) spawn();
+      nextSpawn = rnd(0.45, 1.55) * S.gap;
+    }
+  }
+  for (let i = boats.length - 1; i >= 0; i--) {
+    const b = boats[i];
+    b.age += dt;
+    b.x += b.dir * b.v * S.speed * dt;
+    b.by = clamp(b.by + b.yd * dt * S.speed, bandTop, bandBot);
+    if (b.by <= bandTop || b.by >= bandBot) b.yd = -b.yd;
+    b.y = b.by + Math.sin(clock * b.wf * TAU * S.speed + b.wph) * b.A;
+    if (b.fade < 1) b.fade = Math.min(1, b.fade + dt / 3);
+    updateFlicker(b, dt);
+    if ((b.dir > 0 && b.x > W + b.s) || (b.dir < 0 && b.x < -b.s)) boats.splice(i, 1);
+    // keep size in step with depth when depth changes noticeably
+    const ns = sizeAt(b.y);
+    if (Math.abs(ns - b.s) / b.s > 0.12) { b.s = ns; b.sprite = null; }
+  }
+  boats.sort((a, b) => a.y - b.y);
+  for (const b of boats) drawBoat(b, t);
+
+  // vignette + brightness
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(vign, 0, 0, cv.width, cv.height);
+  if (S.bright < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - S.bright})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+}
+
+// ---------- UI ----------
+const panel = $('panel'), hint = $('hint'), studio = $('studio');
+let hideT = 0, idleT = 0;
+function showPanel() { panel.classList.add('on'); armHide(); }
+function hidePanel() { panel.classList.remove('on'); if (panel.contains(document.activeElement)) document.activeElement.blur(); }
+function armHide() { clearTimeout(hideT); hideT = setTimeout(() => { if (!panel.matches(':hover') && !panel.contains(document.activeElement)) hidePanel(); else armHide(); }, 9000); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
+setTimeout(() => hint.classList.add('gone'), 5000);
+
+function poke() { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2500); }
+addEventListener('pointermove', poke, { passive: true });
+poke();
+
+cv.addEventListener('click', () => { hint.classList.add('gone'); panel.classList.contains('on') ? hidePanel() : showPanel(); wakeOn(); });
+panel.addEventListener('pointerdown', armHide);
+panel.addEventListener('input', armHide);
+
+const sliders = [['sCount', 'oCount', 'count', v => v], ['sSpeed', 'oSpeed', 'speed', v => v.toFixed(1) + '×'], ['sSize', 'oSize', 'size', v => Math.round(v * 100) + '%'], ['sBright', 'oBright', 'bright', v => Math.round(v * 100) + '%'], ['sGap', 'oGap', 'gap', v => v + 's']];
+for (const [sid, oid, key, fmt] of sliders) {
+  const el = $(sid), out = $(oid);
+  el.value = S[key]; out.textContent = fmt(+el.value);
+  el.addEventListener('input', () => {
+    S[key] = +el.value; out.textContent = fmt(S[key]); saveS();
+    if (key === 'size') for (const b of boats) { b.s = sizeAt(b.y || b.by); b.sprite = null; }
+  });
+}
+$('sQual').value = S.qual;
+$('sQual').addEventListener('change', e => { S.qual = e.target.value; saveS(); resize(); });
+$('cSky').checked = S.sky; $('cSky').addEventListener('change', e => { S.sky = e.target.checked; saveS(); buildBackground(); });
+$('cStars').checked = S.stars; $('cStars').addEventListener('change', e => { S.stars = e.target.checked; saveS(); });
+
+// fullscreen
+async function toggleFull() {
+  try {
+    if (!document.fullscreenElement) {
+      await (document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) || Promise.reject());
+      try { await screen.orientation?.lock?.('landscape'); } catch (e) {}
+    } else await document.exitFullscreen();
+  } catch (e) { toast('Fullscreen is not available here. Install the app or use the browser menu.'); }
+}
+$('bFull').addEventListener('click', toggleFull);
+document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+
+// wake lock
+let lock = null;
+async function wakeOn() {
+  if (!S.wake || lock || !('wakeLock' in navigator)) return updWake();
+  try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; updWake(); }); } catch (e) { lock = null; }
+  updWake();
+}
+function updWake() { $('bWake').textContent = !('wakeLock' in navigator) ? 'Screen lock: not supported' : S.wake ? (lock ? 'Screen stays awake ✓' : 'Keep screen awake') : 'Allow screen sleep'; }
+$('bWake').addEventListener('click', async () => {
+  if (!('wakeLock' in navigator)) return toast('This browser cannot keep the screen awake. Set the display to never sleep.');
+  if (lock) { S.wake = false; saveS(); try { await lock.release(); } catch (e) {} lock = null; updWake(); }
+  else { S.wake = true; saveS(); await wakeOn(); if (!lock) toast('The browser refused the screen wake lock here.'); }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { last = performance.now(); wakeOn(); } });
+updWake();
+
+$('bLaunch').addEventListener('click', () => { spawn(); toast('A new boat sets off'); });
+$('bStudio').addEventListener('click', openStudio);
+
+addEventListener('keydown', e => {
+  if (studio.classList.contains('on')) { if (e.key === 'Escape') closeStudio(); return; }
+  if (e.target.closest && e.target.closest('input,select')) { if (e.key === 'Escape') hidePanel(); return; }
+  hint.classList.add('gone'); wakeOn();
+  const k = e.key.toLowerCase();
+  if (k === 'f') toggleFull();
+  else if (k === ' ') { e.preventDefault(); paused = !paused; toast(paused ? 'Paused' : 'Drifting'); }
+  else if (k === 'b') spawn();
+  else if (k === 'd' || k === 'l') openStudio();
+  else if (k === 'escape' || k === 'h') hidePanel();
+  else if (k !== 'tab') showPanel();
+});
+
+// ---------- studio ----------
+const pc = $('paint'), px = pc.getContext('2d');
+const PAPER = '#f3e6cf';
+let tool = 'brush', color = '#b3263a', bsize = 14, undo = [], editingId = null, drawing = false, lastPt = null, dirtyPreview = true;
+const COLORS = ['#b3263a', '#e8684a', '#f2a531', '#e9c46a', '#4f8a3c', '#2a9d8f', '#1d6f86', '#2b3a8c', '#7b3fa0', '#d9578a', '#6b4a2b', '#241c2b'];
+function clearPaper() { px.globalAlpha = 1; px.globalCompositeOperation = 'source-over'; px.fillStyle = PAPER; px.fillRect(0, 0, 512, 512); const R = mulberry(Date.now() & 0xffff); for (let i = 0; i < 500; i++) { px.fillStyle = `rgba(120,90,60,${R() * 0.05})`; px.fillRect(R() * 512, R() * 512, 1 + R() * 4, 1); } }
+clearPaper();
+$('swatches').innerHTML = COLORS.map(c => `<button class="sw${c === color ? ' sel' : ''}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('') + `<input type="color" id="cPick" value="#b3263a" aria-label="Custom colour">`;
+$('swatches').addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; color = b.dataset.c; selSw(); if (tool === 'erase') setTool('brush'); });
+$('cPick').addEventListener('input', e => { color = e.target.value; selSw(); });
+function selSw() { for (const b of document.querySelectorAll('.sw')) b.classList.toggle('sel', b.dataset.c === color); }
+function setTool(t) { tool = t; for (const b of document.querySelectorAll('.tool')) b.classList.toggle('sel', b.dataset.t === t); }
+for (const b of document.querySelectorAll('.tool')) b.addEventListener('click', () => setTool(b.dataset.t));
+$('bSize').addEventListener('input', e => { bsize = +e.target.value; $('oBSize').textContent = bsize; });
+function snap() { try { undo.push(px.getImageData(0, 0, 512, 512)); if (undo.length > 20) undo.shift(); } catch (e) {} }
+$('pUndo').addEventListener('click', () => { const d = undo.pop(); if (d) { px.putImageData(d, 0, 0); dirtyPreview = true; } });
+$('pClear').addEventListener('click', () => { snap(); clearPaper(); dirtyPreview = true; });
+$('pUpload').addEventListener('click', () => $('pFile').click());
+$('pFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const c = await blobToCanvas(f, 512); snap(); px.globalAlpha = 1; px.globalCompositeOperation = 'source-over'; px.drawImage(c, 0, 0); dirtyPreview = true; if (!$('pName').value) $('pName').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40); }
+  catch (err) { toast('That image could not be opened.'); }
+  e.target.value = '';
+});
+function ptOf(e) { const r = pc.getBoundingClientRect(); return [(e.clientX - r.left) * 512 / r.width, (e.clientY - r.top) * 512 / r.height, e.pressure || 0.5]; }
+function stamp(a, b) {
+  const [x0, y0] = a, [x1, y1, pr] = b;
+  px.globalCompositeOperation = 'source-over';
+  if (tool === 'dots') {
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    if (d < bsize * 1.6 && a !== b) return false;
+    px.globalAlpha = 0.85; px.fillStyle = color; px.beginPath(); px.arc(x1, y1, bsize / 2, 0, TAU); px.fill();
+    return true;
+  }
+  px.lineCap = 'round'; px.lineJoin = 'round';
+  if (tool === 'wash') { px.globalAlpha = 0.12; px.strokeStyle = color; px.lineWidth = bsize * 2.2; }
+  else if (tool === 'erase') { px.globalAlpha = 1; px.strokeStyle = PAPER; px.lineWidth = bsize * 1.5; }
+  else { px.globalAlpha = 0.82; px.strokeStyle = color; px.lineWidth = bsize * (0.6 + pr * 0.8); }
+  px.beginPath(); px.moveTo(x0, y0); px.lineTo(x1 + 0.01, y1); px.stroke();
+  return true;
+}
+pc.addEventListener('pointerdown', e => { e.preventDefault(); pc.setPointerCapture(e.pointerId); snap(); drawing = true; lastPt = ptOf(e); stamp(lastPt, lastPt); dirtyPreview = true; });
+pc.addEventListener('pointermove', e => { if (!drawing) return; const p = ptOf(e); if (stamp(lastPt, p)) lastPt = p; dirtyPreview = true; });
+const endDraw = () => { drawing = false; lastPt = null; px.globalAlpha = 1; };
+pc.addEventListener('pointerup', endDraw); pc.addEventListener('pointercancel', endDraw);
+
+// preview
+const pv = $('preview'), pvx = pv.getContext('2d');
+let previewBoat = null, pvT = 0;
+function previewLoop(now) {
+  if (!studio.classList.contains('on')) return;
+  requestAnimationFrame(previewLoop);
+  const dt = Math.min(0.1, (now - pvT) / 1000 || 0); pvT = now;
+  const pw = pv.width, ph = pv.height;
+  const draft = { img: pc };
+  if (dirtyPreview || !previewBoat) {
+    dirtyPreview = false;
+    previewBoat = previewBoat || { fl: 1, ft: 1, fn: 0, bph: 0, bf: 1, rph: 1, fade: 1 };
+    // build sprite at preview scale using the draft design
+    const saveD = DPR, saveDesign = previewBoat.design;
+    previewBoat.design = draft; previewBoat.s = ph * 0.62;
+    DPR = 1; buildSprite(previewBoat); DPR = saveD;
+  }
+  updateFlicker(previewBoat, dt);
+  const g = pvx.createLinearGradient(0, 0, 0, ph);
+  g.addColorStop(0, '#2a2148'); g.addColorStop(0.45, '#5a3550'); g.addColorStop(0.46, '#43284a'); g.addColorStop(1, '#070816');
+  pvx.globalCompositeOperation = 'source-over'; pvx.globalAlpha = 1; pvx.fillStyle = g; pvx.fillRect(0, 0, pw, ph);
+  // draw via main drawBoat with temporary context swap
+  const b = previewBoat; b.x = pw / 2; b.y = ph * 0.58;
+  const sp = b.sprite, s = b.s, f = b.fl, t = now / 1000;
+  const y = b.y + Math.sin(t * 1.1) * s * 0.012;
+  pvx.save(); pvx.globalAlpha = 0.3; pvx.translate(b.x, y + s * 0.16); pvx.scale(1, -0.78); pvx.drawImage(sp.c, -sp.ox, -(sp.oy + s * 0.16), sp.w, sp.h); pvx.restore();
+  pvx.save(); pvx.translate(b.x, y); pvx.rotate(Math.sin(t * 0.8) * 0.03);
+  pvx.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h);
+  pvx.globalCompositeOperation = 'lighter';
+  pvx.globalAlpha = clamp((f - 0.6) * 0.3, 0, 0.14); pvx.drawImage(sp.m, -sp.ox, -sp.oy, sp.w, sp.h);
+  const gr = s * 1.05; pvx.globalAlpha = 0.28 * f; pvx.drawImage(glow, -gr, sp.lampY - gr, gr * 2, gr * 2);
+  pvx.restore();
+}
+
+function renderGallery() {
+  const gal = $('gallery');
+  gal.innerHTML = designs.map(d => {
+    if (!d.thumb) d.thumb = thumbOf(d.img);
+    const on = !S.off.includes(d.id);
+    const nm = String(d.name).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    return `<div class="card${on ? '' : ' off'}" data-id="${d.id.replace(/"/g, '')}">
+      <img src="${d.thumb}" alt="">
+      <div class="nm" title="${nm}">${nm}</div>
+      <label class="chk"><input type="checkbox" data-a="toggle" ${on ? 'checked' : ''}> On the lake</label>
+      <div class="row"><button data-a="launch">Launch</button>${d.kind === 'user' ? '<button data-a="edit">Edit</button><button data-a="del">Delete</button>' : '<button data-a="edit">Copy</button>'}</div>
+    </div>`;
+  }).join('');
+}
+$('gallery').addEventListener('click', async e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const card = el.closest('.card'), d = designs.find(x => x.id === card.dataset.id); if (!d) return;
+  const a = el.dataset.a;
+  if (a === 'toggle') {
+    if (el.checked) S.off = S.off.filter(i => i !== d.id); else if (!S.off.includes(d.id)) S.off.push(d.id);
+    if (!enabledDesigns().length) { S.off = S.off.filter(i => i !== d.id); el.checked = true; toast('Keep at least one design on the lake'); }
+    saveS(); card.classList.toggle('off', !el.checked);
+  } else if (a === 'launch') { spawn(d); toast(`“${d.name}” sets off`); }
+  else if (a === 'edit') {
+    snap(); px.globalAlpha = 1; px.globalCompositeOperation = 'source-over'; px.drawImage(d.img, 0, 0, 512, 512); dirtyPreview = true;
+    if (d.kind === 'user') { editingId = d.id; $('pName').value = d.name; $('pEditing').textContent = `Editing “${d.name}”. Saving updates it.`; }
+    else { editingId = null; $('pName').value = d.name + ' (my version)'; $('pEditing').textContent = ''; }
+    $('paintWrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else if (a === 'del') {
+    if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Sure?'; setTimeout(() => { el.dataset.confirm = ''; el.textContent = 'Delete'; }, 3000); return; }
+    try { await dbDel(d.id); } catch (err) {}
+    designs.splice(designs.indexOf(d), 1);
+    for (const b of boats) if (b.design === d) b.design = designs[0], b.sprite = null;
+    if (editingId === d.id) { editingId = null; $('pEditing').textContent = ''; }
+    renderGallery(); toast('Design removed');
+  }
+});
+$('pNew').addEventListener('click', () => { snap(); clearPaper(); editingId = null; $('pName').value = ''; $('pEditing').textContent = ''; dirtyPreview = true; });
+$('pSave').addEventListener('click', async () => {
+  const name = ($('pName').value || '').trim() || 'Lampshade ' + (designs.filter(d => d.kind === 'user').length + 1);
+  const blob = await new Promise(r => pc.toBlob(r, 'image/png'));
+  const img = mk(256, 256); img.getContext('2d').drawImage(pc, 0, 0, 256, 256);
+  let d = editingId && designs.find(x => x.id === editingId);
+  const id = d ? d.id : 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const created = d ? d.created : Date.now();
+  let stored = true;
+  try { await dbPut({ id, name, blob, created }); } catch (e) { stored = false; }
+  if (d) { Object.assign(d, { name, img, blob, thumb: '' }); for (const b of boats) if (b.design === d) b.sprite = null; }
+  else { d = { id, name, kind: 'user', img, blob, created, thumb: '' }; designs.push(d); }
+  editingId = id; $('pEditing').textContent = `Editing “${name}”. Saving updates it.`;
+  renderGallery(); spawn(d);
+  toast(stored ? `“${name}” is on the lake` : `“${name}” is on the lake for this session (storage unavailable)`);
+});
+function openStudio() { hidePanel(); studio.classList.add('on'); renderGallery(); dirtyPreview = true; pvT = performance.now(); requestAnimationFrame(previewLoop); }
+function closeStudio() { studio.classList.remove('on'); }
+$('stClose').addEventListener('click', closeStudio);
+studio.addEventListener('click', e => { if (e.target === studio) closeStudio(); });
+
+// ---------- start ----------
+addEventListener('resize', () => { clearTimeout(resize.t); resize.t = setTimeout(resize, 150); });
+resize();
+for (let i = 0; i < Math.min(3, S.count); i++) spawn(null, true);
+nextSpawn = 2;
+requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+loadUserDesigns();
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
+}
+</script>
+</body>
+</html>
