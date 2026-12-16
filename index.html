@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Dusk Lake Lanterns</title>
-<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk in western Singapore, with two scenes: the west coast port with cranes, mangroves, islands and ships, or Jurong Lake Gardens with a pagoda, arched bridge and Jurong East towers. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths, with an optional twinkling Christmas tree on the shore. Soft cloud wisps drift across the dusk sky. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
+<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk in western Singapore, with two scenes: the west coast port with cranes, mangroves, islands and ships, or Jurong Lake Gardens with a pagoda, arched bridge and Jurong East towers. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths, with an optional twinkling Christmas tree on the shore. Soft cloud wisps drift across the dusk sky. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. A blackboard chalk style redraws everything except the glowing lampshades as chalk lines. Ambient screensaver, installable web app.">
 <meta name="theme-color" content="#05060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -96,11 +96,12 @@ input[type=text]{background:rgba(255,255,255,.06);border:1px solid var(--line);b
     <label class="s">Launch gap <input type="range" id="sGap" min="2" max="40" step="1"><output id="oGap"></output></label>
     <label class="s">Detail <select id="sQual"><option value="low">Low (30 fps)</option><option value="auto">Balanced</option><option value="high">High</option></select><span></span></label>
     <label class="s">Scene <select id="sTheme"><option value="westcoast">West coast port</option><option value="jurong">Jurong Lake Gardens</option></select><span></span></label>
+    <label class="s">Style <select id="sStyle"><option value="paint">Painted dusk</option><option value="chalk">Blackboard chalk</option></select><span></span></label>
     <label class="chk"><input type="checkbox" id="cSky"> Skyline</label>
     <label class="chk"><input type="checkbox" id="cStars"> Stars and shore lights</label>
     <label class="chk"><input type="checkbox" id="cXmas"> Christmas tree and boat decorations</label>
   </div>
-  <div class="keys"><b>F</b> fullscreen · <b>Space</b> pause · <b>B</b> launch boat · <b>D</b> designs · <b>T</b> switch scene · <b>X</b> Christmas · <b>Esc</b> hide</div>
+  <div class="keys"><b>F</b> fullscreen · <b>Space</b> pause · <b>B</b> launch boat · <b>D</b> designs · <b>T</b> switch scene · <b>C</b> chalk style · <b>X</b> Christmas · <b>Esc</b> hide</div>
 </div>
 
 <div id="studio" role="dialog" aria-modal="true" aria-labelledby="stTitle">
@@ -157,7 +158,7 @@ const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Mat
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- settings ----------
-const DEF = { count: 7, speed: 1, size: 1, bright: 0.9, gap: 12, qual: 'auto', theme: 'westcoast', xmas: true, sky: true, stars: true, wake: true, off: [] };
+const DEF = { count: 7, speed: 1, size: 1, bright: 0.9, gap: 12, qual: 'auto', theme: 'westcoast', style: 'paint', xmas: true, sky: true, stars: true, wake: true, off: [] };
 let S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem('dl.settings') || '{}')); } catch (e) {}
 const saveS = () => { try { localStorage.setItem('dl.settings', JSON.stringify(S)); } catch (e) {} };
@@ -422,9 +423,79 @@ function drawJurong(x, R, lightsOut) {
   for (let i = 0; i < 4; i++) lightsOut.push({ x: (2 + i * 4) * u, y: HY - hu * 0.7, k: 'warm', ph: R() * 10, p: 6, s: 0.45 });
 }
 
+// ---------- blackboard chalk style ----------
+const BOARD = '#1c2622', CHALK = 'rgba(236,236,226,.9)';
+let grainPat = null, hatchPat = null;
+const isChalk = () => S.style === 'chalk';
+function chalkPatterns() {
+  if (grainPat) return;
+  const n = mk(128, 128), nx = n.getContext('2d'), id = nx.createImageData(128, 128);
+  for (let i = 0; i < id.data.length; i += 4) {
+    const r = Math.random();
+    id.data[i] = id.data[i + 1] = id.data[i + 2] = 255;
+    id.data[i + 3] = r < 0.72 ? 150 + Math.random() * 105 : Math.random() * 70;
+  }
+  nx.putImageData(id, 0, 0);
+  grainPat = nx.createPattern(n, 'repeat');
+  const hc = mk(10, 10), hx = hc.getContext('2d');
+  hx.strokeStyle = '#fff'; hx.lineWidth = 1;
+  hx.beginPath(); hx.moveTo(-2, 12); hx.lineTo(12, -2); hx.moveTo(-2, 2); hx.lineTo(2, -2); hx.moveTo(8, 12); hx.lineTo(12, 8); hx.stroke();
+  hatchPat = hx.createPattern(hc, 'repeat');
+}
+// turn something drawn as filled shapes into chalk: board-coloured body, grainy outline, light hatching
+function chalkify(src, o = {}) {
+  chalkPatterns();
+  const w = src.width, h = src.height, d = Math.max(1.2, (o.line || 1.4) * DPR);
+  const er = mk(w, h), ex = er.getContext('2d');
+  ex.drawImage(src, 0, 0); ex.globalCompositeOperation = 'destination-in';
+  for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) ex.drawImage(src, dx, dy);
+  const out = mk(w, h), x = out.getContext('2d');
+  if (o.fill !== false) { x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = o.fill || BOARD; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over'; }
+  const ln = mk(w, h), l = ln.getContext('2d');
+  l.drawImage(src, 0, 0); l.globalCompositeOperation = 'source-in'; l.fillStyle = o.color || CHALK; l.fillRect(0, 0, w, h);
+  l.globalCompositeOperation = 'destination-out'; l.drawImage(er, 0, 0);
+  if (o.hatch) {
+    const hc = mk(w, h), hx = hc.getContext('2d');
+    hx.save(); hx.scale(DPR * (o.hatchScale || 1), DPR * (o.hatchScale || 1)); hx.fillStyle = hatchPat; hx.fillRect(0, 0, w, h); hx.restore();
+    hx.globalCompositeOperation = 'destination-in'; hx.drawImage(er, 0, 0);
+    l.globalCompositeOperation = 'source-over'; l.globalAlpha = o.hatch; l.drawImage(hc, 0, 0); l.globalAlpha = 1;
+  }
+  l.globalCompositeOperation = 'destination-in'; l.fillStyle = grainPat; l.fillRect(0, 0, w, h);
+  x.drawImage(ln, 0, 0);
+  return out;
+}
+// apply chalk grain to a layer of strokes
+function grainy(c) { chalkPatterns(); const x = c.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-in'; x.fillStyle = grainPat; x.fillRect(0, 0, c.width, c.height); x.restore(); return c; }
+function chalkBoard(x, y0, y1, R) {
+  x.fillStyle = BOARD; x.fillRect(0, y0, W, y1 - y0);
+  // eraser smudges
+  for (let i = 0; i < 26; i++) {
+    const cx = R() * W, cy = lerp(y0, y1, R()), rw = W * (0.08 + R() * 0.2), rh = H * (0.02 + R() * 0.05);
+    x.save(); x.translate(cx, cy); x.rotate((R() - 0.5) * 0.3); x.scale(rw / 50, rh / 50);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 50);
+    g.addColorStop(0, `rgba(220,226,215,${0.02 + R() * 0.035})`); g.addColorStop(1, 'rgba(220,226,215,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 50, 0, TAU); x.fill(); x.restore();
+  }
+  chalkPatterns();
+  x.save(); x.globalAlpha = 0.035; x.fillStyle = grainPat; x.fillRect(0, y0, W, y1 - y0); x.restore();
+}
+function strokeLayer(fn) { const c = mk(W * DPR, H * DPR), x = c.getContext('2d'); x.scale(DPR, DPR); x.lineCap = 'round'; x.lineJoin = 'round'; fn(x); return grainy(c); }
+
 // ---------- drifting cloud wisps ----------
 let bgSky = null, clouds = [];
 function cloudSprite(R, cw, ch, warm) {
+  if (isChalk()) {
+    const c = mk(cw * DPR, ch * DPR), x = c.getContext('2d'); x.scale(DPR, DPR); x.lineCap = 'round';
+    x.strokeStyle = `rgba(236,236,226,${0.28 + R() * 0.2})`; x.lineWidth = 1.6;
+    const lines = 2 + Math.floor(R() * 2);
+    for (let k = 0; k < lines; k++) {
+      const y0 = ch * (0.3 + k * 0.22), a0 = cw * (0.05 + R() * 0.15), a1 = cw * (0.8 + R() * 0.15);
+      x.beginPath(); x.moveTo(a0, y0);
+      for (let xx = a0; xx <= a1; xx += cw * 0.04) x.lineTo(xx, y0 + Math.sin(xx / cw * TAU * (1.5 + k) + k) * ch * 0.12);
+      x.stroke();
+    }
+    return grainy(c);
+  }
   const k = 0.5, c = mk(cw * k, ch * k), x = c.getContext('2d'); x.scale(k, k);
   const col = `${Math.round(150 + warm * 95)},${Math.round(80 + warm * 45)},${Math.round(112 - warm * 30)}`;
   const n = 10 + Math.floor(R() * 8);
@@ -472,6 +543,20 @@ function buildBackground() {
   let gr = x.createRadialGradient(sx, HY, 0, sx, HY, W * 0.42);
   gr.addColorStop(0, 'rgba(255,160,90,.38)'); gr.addColorStop(0.4, 'rgba(220,110,80,.14)'); gr.addColorStop(1, 'rgba(160,70,90,0)');
   x.fillStyle = gr; x.fillRect(0, 0, W, HY + 2);
+  if (isChalk()) {
+    chalkBoard(x, 0, HY + 2, mulberry(31));
+    gr = x.createRadialGradient(sx, HY, 0, sx, HY, W * 0.3);
+    gr.addColorStop(0, 'rgba(240,150,100,.10)'); gr.addColorStop(1, 'rgba(240,150,100,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, W, HY + 2);
+    const sun = strokeLayer(c => {
+      const r = H * 0.07;
+      c.strokeStyle = 'rgba(244,190,130,.75)'; c.lineWidth = 2.2;
+      c.beginPath(); c.arc(sx, HY, r, Math.PI, 0); c.stroke();
+      c.lineWidth = 1.6; c.strokeStyle = 'rgba(244,190,130,.5)';
+      for (let i = 1; i < 12; i++) { const a = Math.PI + i / 12 * Math.PI; c.beginPath(); c.moveTo(sx + Math.cos(a) * r * 1.25, HY + Math.sin(a) * r * 1.25); c.lineTo(sx + Math.cos(a) * r * 1.6, HY + Math.sin(a) * r * 1.6); c.stroke(); }
+    });
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(sun, 0, 0); x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
   buildClouds();
   // everything in front of the clouds: haze, skyline, water, tree
   bg = mk(W * DPR, H * DPR);
@@ -490,15 +575,39 @@ function buildBackground() {
   gr = x.createRadialGradient(0, 0, 0, 0, 0, H - HY);
   gr.addColorStop(0, 'rgba(255,150,90,.34)'); gr.addColorStop(0.5, 'rgba(200,100,90,.08)'); gr.addColorStop(1, 'rgba(150,70,90,0)');
   x.fillStyle = gr; x.fillRect(-W * 2, 0, W * 4, H - HY); x.restore();
+  if (isChalk()) {
+    chalkBoard(x, HY, H, mulberry(41));
+    const Rw = mulberry(43);
+    const rip = strokeLayer(c => {
+      for (let i = 0; i < 70; i++) {
+        const v = Rw(), y = HY + 4 + (H - HY) * v * v, xx = Rw() * W, len = W * (0.01 + v * 0.05) * (0.6 + Rw());
+        const near = Math.exp(-(((xx - sx) / (W * 0.1)) ** 2));
+        c.strokeStyle = near > 0.4 ? `rgba(244,190,130,${0.35 + Rw() * 0.2})` : `rgba(236,236,226,${0.1 + Rw() * 0.15})`;
+        c.lineWidth = 1 + v * 1.2;
+        c.beginPath(); c.moveTo(xx, y); c.quadraticCurveTo(xx + len / 2, y - 2 - v * 3, xx + len, y); c.stroke();
+      }
+      c.strokeStyle = 'rgba(236,236,226,.5)'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(0, HY + 0.5); for (let xx = 0; xx <= W; xx += 40) c.lineTo(xx, HY + 0.5 + Math.sin(xx * 0.05) * 0.6); c.stroke();
+    });
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(rip, 0, 0); x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
 
   // skyline + its reflection
   lights = [];
-  if (S.sky) {
-    const sl = mk(W * DPR, HY * DPR + H * 0.02 * DPR), sx2 = sl.getContext('2d'); sx2.scale(DPR, DPR);
-    (S.theme === 'jurong' ? drawJurong : drawSkyline)(sx2, mulberry(2025), lights);
+  let sl = mk(W * DPR, HY * DPR + H * 0.02 * DPR);
+  const sx2 = sl.getContext('2d'); sx2.scale(DPR, DPR);
+  if (S.sky) (S.theme === 'jurong' ? drawJurong : drawSkyline)(sx2, mulberry(2025), lights);
+  else {
+    // simple far islands only
+    sx2.fillStyle = '#2b2142'; sx2.beginPath(); sx2.moveTo(0, HY);
+    for (let i = 0; i <= 100; i++) sx2.lineTo(i * W / 100, HY - (Math.sin(i * 0.21) * 0.5 + 0.5) * H * 0.012);
+    sx2.lineTo(W, HY); sx2.fill();
+  }
+  if (isChalk()) sl = chalkify(sl, { hatch: 0.24, line: 1.8 });
+  {
     // reflection: flipped, squashed, faded, broken into strips
     const strips = 26, refH = HY * 0.55;
-    x.save(); x.globalAlpha = 0.42;
+    x.save(); x.globalAlpha = isChalk() ? 0.3 : 0.42;
     for (let i = 0; i < strips; i++) {
       const t0 = i / strips, t1 = (i + 1) / strips;
       const srcY1 = HY - t0 * refH, srcY0 = HY - t1 * refH; // source rows going up
@@ -510,16 +619,17 @@ function buildBackground() {
     }
     x.restore();
     x.drawImage(sl, 0, 0, sl.width, sl.height, 0, 0, W, sl.height / DPR);
-  } else {
-    // simple far islands only
-    x.fillStyle = '#2b2142'; x.beginPath(); x.moveTo(0, HY);
-    for (let i = 0; i <= 100; i++) x.lineTo(i * W / 100, HY - (Math.sin(i * 0.21) * 0.5 + 0.5) * H * 0.012);
-    x.lineTo(W, HY); x.fill();
   }
   // shimmer line at horizon
-  x.fillStyle = 'rgba(255,190,140,.10)'; x.fillRect(0, HY, W, 1);
+  if (!isChalk()) { x.fillStyle = 'rgba(255,190,140,.10)'; x.fillRect(0, HY, W, 1); }
   tree = null;
-  if (S.xmas) drawTree(x);
+  if (S.xmas) {
+    if (isChalk()) {
+      const tc = mk(W * DPR, H * DPR), tx = tc.getContext('2d'); tx.scale(DPR, DPR);
+      drawTree(tx);
+      x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(chalkify(tc, { hatch: 0.22, hatchScale: 0.6 }), 0, 0); x.setTransform(DPR, 0, 0, DPR, 0, 0);
+    } else drawTree(x);
+  }
 }
 
 // ---------- Christmas tree on the shore ----------
@@ -817,13 +927,18 @@ function buildSprite(b) {
   const ox = sw / 2, oy = s * 0.5; // deck line
   const c = mk(sw, sh), x = c.getContext('2d');
   x.translate(ox, oy);
+  const chalk = isChalk();
+  const lay = () => { const lc = mk(sw, sh), lx = lc.getContext('2d'); lx.translate(ox, oy); return lx; };
+  const stamp = (cv2, o) => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(chalkify(cv2, o), 0, 0); x.restore(); };
+  let L = chalk ? lay() : x;
   // back inner wall of boat
-  let g = x.createLinearGradient(0, -s * 0.06, 0, s * 0.02);
+  let g = L.createLinearGradient(0, -s * 0.06, 0, s * 0.02);
   g.addColorStop(0, '#b8977a'); g.addColorStop(1, '#6e5a5c');
-  x.fillStyle = g;
-  x.beginPath(); x.moveTo(-s * 0.4, s * 0.01); x.lineTo(-s * 0.34, -s * 0.05); x.lineTo(s * 0.34, -s * 0.05); x.lineTo(s * 0.4, s * 0.01); x.closePath(); x.fill();
+  L.fillStyle = g;
+  L.beginPath(); L.moveTo(-s * 0.4, s * 0.01); L.lineTo(-s * 0.34, -s * 0.05); L.lineTo(s * 0.34, -s * 0.05); L.lineTo(s * 0.4, s * 0.01); L.closePath(); L.fill();
   // tealight cup glint
-  x.fillStyle = '#9aa0a8'; x.fillRect(-s * 0.1, -s * 0.03, s * 0.2, s * 0.05);
+  L.fillStyle = '#9aa0a8'; L.fillRect(-s * 0.1, -s * 0.03, s * 0.2, s * 0.05);
+  if (chalk) stamp(L.canvas, { line: 0.9 });
 
   // lampshade
   const bw = s * 0.36, tw = s * 0.28, top = -s * 0.45, bot = s * 0.03, rimH = s * 0.028;
@@ -843,32 +958,36 @@ function buildSprite(b) {
   x.strokeStyle = 'rgba(90,40,30,.5)'; x.lineWidth = Math.max(1, s * 0.006);
   x.beginPath(); x.ellipse(0, top, tw / 2, rimH, 0, 0, TAU); x.stroke();
 
+  L = chalk ? lay() : x;
   // hull front face
-  g = x.createLinearGradient(0, 0, 0, s * 0.2);
+  g = L.createLinearGradient(0, 0, 0, s * 0.2);
   g.addColorStop(0, '#d9bf9e'); g.addColorStop(0.5, '#9a8478'); g.addColorStop(1, '#4a3e4a');
-  x.fillStyle = g;
-  x.beginPath(); x.moveTo(-s * 0.5, 0); x.lineTo(s * 0.5, 0); x.lineTo(s * 0.35, s * 0.2); x.lineTo(-s * 0.35, s * 0.2); x.closePath(); x.fill();
+  L.fillStyle = g;
+  L.beginPath(); L.moveTo(-s * 0.5, 0); L.lineTo(s * 0.5, 0); L.lineTo(s * 0.35, s * 0.2); L.lineTo(-s * 0.35, s * 0.2); L.closePath(); L.fill();
   // warm light spill on hull from lantern
-  g = x.createRadialGradient(0, -s * 0.02, 0, 0, -s * 0.02, s * 0.42);
+  g = L.createRadialGradient(0, -s * 0.02, 0, 0, -s * 0.02, s * 0.42);
   g.addColorStop(0, 'rgba(255,190,110,.55)'); g.addColorStop(1, 'rgba(255,150,80,0)');
-  x.fillStyle = g; x.fill();
+  L.fillStyle = g; L.fill();
   // folded peaks (bow & stern)
   for (const sd of [-1, 1]) {
-    g = x.createLinearGradient(sd * s * 0.5, 0, sd * s * 0.17, 0);
+    g = L.createLinearGradient(sd * s * 0.5, 0, sd * s * 0.17, 0);
     g.addColorStop(0, '#ad937e'); g.addColorStop(1, '#e8cfab');
-    x.fillStyle = g;
-    x.beginPath(); x.moveTo(sd * s * 0.5, 0); x.lineTo(sd * s * 0.4, -s * 0.21); x.lineTo(sd * s * 0.17, 0); x.closePath(); x.fill();
+    L.fillStyle = g;
+    L.beginPath(); L.moveTo(sd * s * 0.5, 0); L.lineTo(sd * s * 0.4, -s * 0.21); L.lineTo(sd * s * 0.17, 0); L.closePath(); L.fill();
     // inner fold shadow
-    x.fillStyle = 'rgba(90,60,60,.22)';
-    x.beginPath(); x.moveTo(sd * s * 0.4, -s * 0.21); x.lineTo(sd * s * 0.17, 0); x.lineTo(sd * s * 0.3, 0); x.closePath(); x.fill();
+    L.fillStyle = 'rgba(90,60,60,.22)';
+    L.beginPath(); L.moveTo(sd * s * 0.4, -s * 0.21); L.lineTo(sd * s * 0.17, 0); L.lineTo(sd * s * 0.3, 0); L.closePath(); L.fill();
   }
   // crease lines
-  x.strokeStyle = 'rgba(80,55,55,.35)'; x.lineWidth = Math.max(1, s * 0.006);
-  x.beginPath();
-  x.moveTo(-s * 0.5, 0); x.lineTo(s * 0.5, 0);
-  x.moveTo(-s * 0.43, s * 0.1); x.lineTo(s * 0.43, s * 0.1);
-  x.moveTo(0, 0); x.lineTo(-s * 0.18, s * 0.2); x.moveTo(0, 0); x.lineTo(s * 0.18, s * 0.2);
-  x.stroke();
+  if (chalk) stamp(L.canvas, { hatch: 0.2, hatchScale: 0.5, line: 1 });
+  const C = chalk ? lay() : x;
+  C.strokeStyle = chalk ? 'rgba(236,236,226,.55)' : 'rgba(80,55,55,.35)'; C.lineWidth = Math.max(1, s * (chalk ? 0.008 : 0.006));
+  C.beginPath();
+  C.moveTo(-s * 0.5, 0); C.lineTo(s * 0.5, 0);
+  C.moveTo(-s * 0.43, s * 0.1); C.lineTo(s * 0.43, s * 0.1);
+  C.moveTo(0, 0); C.lineTo(-s * 0.18, s * 0.2); C.moveTo(0, 0); C.lineTo(s * 0.18, s * 0.2);
+  C.stroke();
+  if (chalk) { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(grainy(C.canvas), 0, 0); x.restore(); }
   // tiny Christmas touch: holly sprig, red bow or nothing extra
   if (S.xmas && b.deco < 2) {
     const hx = (b.deco ? 0.27 : -0.27) * s, hy = s * 0.07;
@@ -885,9 +1004,11 @@ function buildSprite(b) {
     }
   }
   // waterline darkening
+  if (!chalk) {
   g = x.createLinearGradient(0, s * 0.12, 0, s * 0.2);
   g.addColorStop(0, 'rgba(10,10,30,0)'); g.addColorStop(1, 'rgba(10,10,30,.5)');
   x.fillStyle = g; x.beginPath(); x.moveTo(-s * 0.4, s * 0.12); x.lineTo(s * 0.4, s * 0.12); x.lineTo(s * 0.35, s * 0.2); x.lineTo(-s * 0.35, s * 0.2); x.fill();
+  }
 
   // additive shade mask for flicker brightness
   const m = mk(sw, sh), mx = m.getContext('2d');
@@ -1005,6 +1126,11 @@ function frame(now) {
       else if (L.k === 'flare') { a = 0.65 + 0.2 * Math.sin(t * 5.1) + 0.15 * Math.sin(t * 11.7); img = glow; r = 9; }
       else a = 0.55 + 0.15 * Math.sin(t * 0.7 + L.ph);
       if (a <= 0.01) continue;
+      if (isChalk()) {
+        ctx.globalAlpha = a * 0.85; ctx.fillStyle = L.k === 'red' ? '#ff8f84' : L.k === 'flare' ? '#ffb070' : '#f3e7b0';
+        const d = L.k === 'flare' ? 3 : 2; ctx.fillRect(L.x - d / 2, L.y - d / 2, d, d);
+        continue;
+      }
       ctx.globalAlpha = a * 0.9; ctx.drawImage(img, L.x - r, L.y - r, r * 2, r * 2);
       // reflection streak
       const ry = HY + (HY - L.y) * 0.62;
@@ -1027,7 +1153,7 @@ function frame(now) {
     const near = Math.exp(-(((x - sx) / (W * (0.08 + v * 0.12))) ** 2));
     const len = g.l * (0.3 + v * 1.6) * (0.8 + near * 0.8);
     ctx.globalAlpha = a * a * a * (0.1 + near * 0.35) * (1 - v * 0.55);
-    ctx.fillStyle = near > 0.3 ? '#ffb07a' : '#b39ad0';
+    ctx.fillStyle = isChalk() ? (near > 0.3 ? '#f4c79a' : '#dcdcd2') : near > 0.3 ? '#ffb07a' : '#b39ad0';
     ctx.fillRect(x - len / 2, y, len, 0.8 + v * 1.4);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -1091,6 +1217,9 @@ for (const [sid, oid, key, fmt] of sliders) {
 }
 $('sQual').value = S.qual;
 $('sQual').addEventListener('change', e => { S.qual = e.target.value; saveS(); resize(); });
+$('sStyle').value = S.style;
+$('sStyle').addEventListener('change', e => setStyle(e.target.value));
+function setStyle(v) { S.style = v; $('sStyle').value = v; saveS(); buildBackground(); for (const b of boats) b.sprite = null; dirtyPreview = true; }
 $('sTheme').value = S.theme;
 $('sTheme').addEventListener('change', e => { S.theme = e.target.value; saveS(); buildBackground(); });
 $('cSky').checked = S.sky; $('cSky').addEventListener('change', e => { S.sky = e.target.checked; saveS(); buildBackground(); });
@@ -1137,6 +1266,7 @@ addEventListener('keydown', e => {
   if (k === 'f') toggleFull();
   else if (k === ' ') { e.preventDefault(); paused = !paused; toast(paused ? 'Paused' : 'Drifting'); }
   else if (k === 'b') spawn();
+  else if (k === 'c') { setStyle(isChalk() ? 'paint' : 'chalk'); toast(isChalk() ? 'Blackboard chalk' : 'Painted dusk'); }
   else if (k === 'x') { setXmas(!S.xmas); toast(S.xmas ? 'Christmas on' : 'Christmas off'); }
   else if (k === 'd' || k === 'l') openStudio();
   else if (k === 't') { S.theme = S.theme === 'jurong' ? 'westcoast' : 'jurong'; $('sTheme').value = S.theme; saveS(); buildBackground(); toast(S.theme === 'jurong' ? 'Jurong Lake Gardens' : 'West coast port'); }

@@ -27,9 +27,13 @@ After you change any file, update `VERSION` in `sw.js` (for example to `dusk-lak
 If you don't, devices that already installed the app keep showing the old cached copy.
 Each device picks up the update on its second visit after the deploy.
 
+## Styles
+- **Painted dusk:** the full-colour dusk scene.
+- **Blackboard chalk:** everything is drawn as chalk lines on a blackboard except the lampshades, which keep their colour and glow.
+
 ## Controls
 Controls stay hidden until you tap, click or press a key.
-- **F** fullscreen · **Space** pause · **B** launch a boat · **D** lampshade designs · **T** switch scene · **X** Christmas on or off · **Esc** hide
+- **F** fullscreen · **Space** pause · **B** launch a boat · **D** lampshade designs · **T** switch scene · **C** blackboard chalk style · **X** Christmas on or off · **Esc** hide
 - Sliders for the number of boats, drift speed, boat size, brightness, the gap between launches, and detail
 - **Keep screen awake** uses the Screen Wake Lock API, which needs HTTPS. GitHub Pages provides it.
 
