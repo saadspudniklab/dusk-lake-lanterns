@@ -1,5 +1,5 @@
 // Dusk Lake Lanterns: offline app shell. Bump VERSION when files change.
-const VERSION = 'dusk-lake-v1';
+const VERSION = 'dusk-lake-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

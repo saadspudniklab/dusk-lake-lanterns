@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Dusk Lake Lanterns</title>
-<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk on Singapore's west coast, with port cranes, mangroves, distant islands and anchored ships on the horizon. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
+<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk in western Singapore, with two scenes: the west coast port with cranes, mangroves, islands and ships, or Jurong Lake Gardens with a pagoda, arched bridge and Jurong East towers. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
 <meta name="theme-color" content="#05060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -95,10 +95,11 @@ input[type=text]{background:rgba(255,255,255,.06);border:1px solid var(--line);b
     <label class="s">Brightness <input type="range" id="sBright" min="0.25" max="1" step="0.05"><output id="oBright"></output></label>
     <label class="s">Launch gap <input type="range" id="sGap" min="2" max="40" step="1"><output id="oGap"></output></label>
     <label class="s">Detail <select id="sQual"><option value="low">Low (30 fps)</option><option value="auto">Balanced</option><option value="high">High</option></select><span></span></label>
-    <label class="chk"><input type="checkbox" id="cSky"> West coast skyline</label>
+    <label class="s">Scene <select id="sTheme"><option value="westcoast">West coast port</option><option value="jurong">Jurong Lake Gardens</option></select><span></span></label>
+    <label class="chk"><input type="checkbox" id="cSky"> Skyline</label>
     <label class="chk"><input type="checkbox" id="cStars"> Stars and port lights</label>
   </div>
-  <div class="keys"><b>F</b> fullscreen · <b>Space</b> pause · <b>B</b> launch boat · <b>D</b> designs · <b>Esc</b> hide</div>
+  <div class="keys"><b>F</b> fullscreen · <b>Space</b> pause · <b>B</b> launch boat · <b>D</b> designs · <b>T</b> switch scene · <b>Esc</b> hide</div>
 </div>
 
 <div id="studio" role="dialog" aria-modal="true" aria-labelledby="stTitle">
@@ -155,7 +156,7 @@ const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Mat
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- settings ----------
-const DEF = { count: 7, speed: 1, size: 1, bright: 0.9, gap: 12, qual: 'auto', sky: true, stars: true, wake: true, off: [] };
+const DEF = { count: 7, speed: 1, size: 1, bright: 0.9, gap: 12, qual: 'auto', theme: 'westcoast', sky: true, stars: true, wake: true, off: [] };
 let S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem('dl.settings') || '{}')); } catch (e) {}
 const saveS = () => { try { localStorage.setItem('dl.settings', JSON.stringify(S)); } catch (e) {} };
@@ -320,6 +321,106 @@ function drawSkyline(x, R, lightsOut) {
   for (let i = 0; i < 3; i++) lightsOut.push({ x: (6 + i * 6) * u, y: HY - hu * (1.4 + R()), k: 'warm', ph: R() * 10, p: 6, s: 0.5 });
 }
 
+// ---------- Jurong Lake skyline ----------
+function drawJurong(x, R, lightsOut) {
+  const u = W / 100, hu = H / 100;
+  const win = (bx, by, bw, bh, density) => {
+    // sparse lit windows on a building face
+    const cw = Math.max(2, u * 0.32), ch = Math.max(2, hu * 0.55);
+    for (let yy = by + ch; yy < by + bh - ch; yy += ch * 1.6)
+      for (let xx = bx + cw * 0.6; xx < bx + bw - cw; xx += cw * 1.7)
+        if (R() < density) { x.fillStyle = R() < 0.7 ? 'rgba(255,196,120,.55)' : 'rgba(220,230,255,.4)'; x.fillRect(xx, yy, cw * 0.7, ch * 0.5); }
+  };
+
+  // far: Jurong East / Lakeside housing blocks and Jurong Gateway towers (hazy)
+  x.fillStyle = '#2a2042';
+  for (let i = 0; i < 16; i++) {
+    const bx = (50 + i * 3.1 + R() * 1.2) * u, bw = u * (1.6 + R() * 1.6), bh = hu * (6 + R() * 6);
+    x.fillStyle = '#2a2042'; x.fillRect(bx, HY - bh, bw, bh);
+    win(bx, HY - bh, bw, bh, 0.12);
+  }
+  const towers = [[70, 2.4, 19], [74, 2.0, 16], [83, 2.6, 21], [88, 1.8, 15], [92, 2.2, 17]];
+  for (const [tx, tw, th] of towers) {
+    const bx = tx * u, bw = tw * u, bh = th * hu;
+    x.fillStyle = '#211a38'; x.fillRect(bx, HY - bh, bw, bh);
+    x.fillRect(bx + bw * 0.4, HY - bh - hu * 1.2, bw * 0.2, hu * 1.2);
+    win(bx, HY - bh, bw, bh, 0.22);
+    lightsOut.push({ x: bx + bw / 2, y: HY - bh - hu * 1.3, k: 'red', ph: R() * 10, p: 2.4 + R(), s: 0.8 });
+  }
+  // nearer HDB slab blocks on the far bank (right)
+  for (let i = 0; i < 9; i++) {
+    const bx = (56 + i * 4.8 + R()) * u, bw = u * (3 + R() * 1.5), bh = hu * (4 + R() * 3.5);
+    x.fillStyle = '#1a1430'; x.fillRect(bx, HY - bh, bw, bh);
+    win(bx, HY - bh, bw, bh, 0.3);
+  }
+  // far bank tree line
+  x.fillStyle = '#140f26';
+  for (let i = 0; i < 70; i++) { const cx = (48 + R() * 52) * u; x.beginPath(); x.arc(cx, HY, hu * (0.8 + R() * 1.4), Math.PI, 0); x.fill(); }
+
+  // Chinese Garden island (left-centre): mound, trees, seven-storey pagoda
+  x.fillStyle = '#120d22';
+  x.beginPath(); x.moveTo(8 * u, HY);
+  x.bezierCurveTo(12 * u, HY - hu * 2.2, 28 * u, HY - hu * 2.8, 34 * u, HY); x.fill();
+  for (let i = 0; i < 26; i++) { const cx = (10 + R() * 23) * u, r = hu * (1 + R() * 1.8); x.beginPath(); x.arc(cx, HY - hu * 1.6, r, 0, TAU); x.fill(); }
+  const pg = (cx, base, w0, tiers, th) => {
+    for (let k = 0; k < tiers; k++) {
+      const w = w0 * (1 - k * 0.075), y = base - k * th;
+      x.fillRect(cx - w * 0.34, y - th, w * 0.68, th);
+      // upturned eave
+      x.beginPath(); x.moveTo(cx - w * 0.62, y - th * 0.42);
+      x.quadraticCurveTo(cx - w * 0.45, y - th * 0.18, cx - w * 0.3, y - th * 0.3);
+      x.lineTo(cx + w * 0.3, y - th * 0.3);
+      x.quadraticCurveTo(cx + w * 0.45, y - th * 0.18, cx + w * 0.62, y - th * 0.42);
+      x.lineTo(cx + w * 0.38, y - th * 0.62); x.lineTo(cx - w * 0.38, y - th * 0.62); x.closePath(); x.fill();
+      if (k < tiers - 1) for (const sd of [-1, 1]) lightsOut.push({ x: cx + sd * w * 0.55, y: y - th * 0.4, k: 'warm', ph: R() * 10, p: 6, s: 0.38 });
+    }
+    const top = base - tiers * th;
+    x.fillRect(cx - Math.max(1, u * 0.05), top - th * 1.3, Math.max(2, u * 0.1), th * 1.3);
+    x.beginPath(); x.arc(cx, top - th * 0.5, Math.max(2, u * 0.18), 0, TAU); x.fill();
+  };
+  pg(22 * u, HY - hu * 2.3, u * 3.2, 7, hu * 1.55);
+  pg(28.5 * u, HY - hu * 1.6, u * 1.6, 3, hu * 1.0); // smaller twin pagoda
+  // pavilion with sweeping roof
+  x.fillRect(14 * u, HY - hu * 3.6, u * 2.6, hu * 1.4);
+  x.beginPath(); x.moveTo(12.9 * u, HY - hu * 3.4); x.quadraticCurveTo(14 * u, HY - hu * 3.7, 14.4 * u, HY - hu * 4.6);
+  x.lineTo(16.2 * u, HY - hu * 4.6); x.quadraticCurveTo(16.6 * u, HY - hu * 3.7, 17.7 * u, HY - hu * 3.4); x.closePath(); x.fill();
+
+  // white rainbow bridge (pale arch) to the island
+  x.strokeStyle = 'rgba(210,180,190,.55)'; x.lineWidth = Math.max(1.5, hu * 0.25);
+  x.beginPath(); x.moveTo(34 * u, HY); x.quadraticCurveTo(39.5 * u, HY - hu * 4.4, 45 * u, HY); x.stroke();
+  x.lineWidth = Math.max(1, hu * 0.12);
+  x.beginPath(); x.moveTo(34.2 * u, HY - hu * 0.6); x.quadraticCurveTo(39.5 * u, HY - hu * 5.2, 44.8 * u, HY - hu * 0.6); x.stroke();
+  for (let i = 1; i < 12; i++) { const t = i / 12, bx = lerp(34.2, 44.8, t) * u, by = HY - hu * 0.6 - 4 * t * (1 - t) * hu * 2.3; x.beginPath(); x.moveTo(bx, by); x.lineTo(bx, by + hu * 0.6); x.stroke(); }
+
+  // Japanese Garden: low hipped roofs (right of bridge)
+  x.fillStyle = '#120d22';
+  x.beginPath(); x.moveTo(45 * u, HY); x.bezierCurveTo(47 * u, HY - hu * 1.4, 54 * u, HY - hu * 1.4, 56 * u, HY); x.fill();
+  for (const [hx, hw] of [[47.5, 2.4], [51.5, 1.8]]) {
+    x.fillRect(hx * u, HY - hu * 2.2, hw * u, hu * 1.2);
+    x.beginPath(); x.moveTo((hx - 0.6) * u, HY - hu * 2.1); x.lineTo((hx + 0.3) * u, HY - hu * 3); x.lineTo((hx + hw - 0.3) * u, HY - hu * 3); x.lineTo((hx + hw + 0.6) * u, HY - hu * 2.1); x.fill();
+  }
+  // stone lantern lights in the gardens
+  for (const lx of [17.5, 25, 31, 48, 53]) lightsOut.push({ x: lx * u, y: HY - hu * (0.9 + R() * 0.5), k: 'warm', ph: R() * 10, p: 6, s: 0.5 });
+
+  // Lakeside Garden near shore (left): rain trees, grassland, Rasau Walk boardwalk
+  x.fillStyle = '#0b0916';
+  x.beginPath(); x.moveTo(0, HY + hu * 0.5);
+  for (let px = 0; px <= 10 * u; px += u * 0.5) x.lineTo(px, HY - hu * (3.6 - px / u * 0.3) - R() * hu * 0.8);
+  x.lineTo(11 * u, HY + hu * 0.3); x.closePath(); x.fill();
+  for (let i = 0; i < 3; i++) { // wide rain-tree canopies
+    const cx = (1.5 + i * 3.6) * u, top = HY - hu * (8 - i * 1.4);
+    x.fillRect(cx - u * 0.15, top, u * 0.3, hu * 5);
+    x.beginPath(); x.ellipse(cx, top, u * (2.8 - i * 0.4), hu * 1.5, 0, 0, TAU); x.fill();
+    for (let k = 0; k < 6; k++) { x.beginPath(); x.arc(cx + (R() - 0.5) * u * 4, top - hu * 0.5 + (R() - 0.5) * hu, hu * (0.8 + R() * 0.8), 0, TAU); x.fill(); }
+  }
+  // boardwalk on stilts along the water
+  x.fillRect(0, HY + hu * 0.1, 16 * u, Math.max(2, hu * 0.25));
+  x.strokeStyle = '#0b0916'; x.lineWidth = Math.max(1, u * 0.06);
+  x.beginPath(); for (let px = 0.5; px < 16; px += 1.1) { x.moveTo(px * u, HY - hu * 0.5); x.lineTo(px * u, HY + hu * 0.8); } x.stroke();
+  x.beginPath(); x.moveTo(0, HY - hu * 0.5); x.lineTo(16 * u, HY - hu * 0.5); x.stroke();
+  for (let i = 0; i < 4; i++) lightsOut.push({ x: (2 + i * 4) * u, y: HY - hu * 0.7, k: 'warm', ph: R() * 10, p: 6, s: 0.45 });
+}
+
 function buildBackground() {
   bg = mk(W * DPR, H * DPR);
   const x = bg.getContext('2d'); x.scale(DPR, DPR);
@@ -363,7 +464,7 @@ function buildBackground() {
   lights = [];
   if (S.sky) {
     const sl = mk(W * DPR, HY * DPR + H * 0.02 * DPR), sx2 = sl.getContext('2d'); sx2.scale(DPR, DPR);
-    drawSkyline(sx2, mulberry(2025), lights);
+    (S.theme === 'jurong' ? drawJurong : drawSkyline)(sx2, mulberry(2025), lights);
     // reflection: flipped, squashed, faded, broken into strips
     const strips = 26, refH = HY * 0.55;
     x.save(); x.globalAlpha = 0.42;
@@ -865,6 +966,8 @@ for (const [sid, oid, key, fmt] of sliders) {
 }
 $('sQual').value = S.qual;
 $('sQual').addEventListener('change', e => { S.qual = e.target.value; saveS(); resize(); });
+$('sTheme').value = S.theme;
+$('sTheme').addEventListener('change', e => { S.theme = e.target.value; saveS(); buildBackground(); });
 $('cSky').checked = S.sky; $('cSky').addEventListener('change', e => { S.sky = e.target.checked; saveS(); buildBackground(); });
 $('cStars').checked = S.stars; $('cStars').addEventListener('change', e => { S.stars = e.target.checked; saveS(); });
 
@@ -908,6 +1011,7 @@ addEventListener('keydown', e => {
   else if (k === ' ') { e.preventDefault(); paused = !paused; toast(paused ? 'Paused' : 'Drifting'); }
   else if (k === 'b') spawn();
   else if (k === 'd' || k === 'l') openStudio();
+  else if (k === 't') { S.theme = S.theme === 'jurong' ? 'westcoast' : 'jurong'; $('sTheme').value = S.theme; saveS(); buildBackground(); toast(S.theme === 'jurong' ? 'Jurong Lake Gardens' : 'West coast port'); }
   else if (k === 'escape' || k === 'h') hidePanel();
   else if (k !== 'tab') showPanel();
 });

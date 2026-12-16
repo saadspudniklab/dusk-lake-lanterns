@@ -2,8 +2,9 @@
 
 ![Preview](preview.png)
 
-A full-screen landscape web app for backdrop projection. It shows a lake at dusk on Singapore's west coast,
-with quay cranes, Jurong Island chimneys, a refinery island, anchored ships and a mangrove shore. Paper boats
+A full-screen landscape web app for backdrop projection. It shows a lake at dusk in western Singapore, with two scenes:
+the west coast port (quay cranes, Jurong Island chimneys, a refinery island, anchored ships, mangrove shore) and
+Jurong Lake Gardens (Chinese Garden pagoda, the arched bridge, Japanese Garden, Rasau Walk boardwalk, Jurong East towers). Paper boats
 carrying hand-painted LED tealight lampshades drift across the water. It installs as an app and works offline.
 
 ## Publish on GitHub Pages
@@ -28,7 +29,7 @@ Each device picks up the update on its second visit after the deploy.
 
 ## Controls
 Controls stay hidden until you tap, click or press a key.
-- **F** fullscreen · **Space** pause · **B** launch a boat · **D** lampshade designs · **Esc** hide
+- **F** fullscreen · **Space** pause · **B** launch a boat · **D** lampshade designs · **T** switch scene · **Esc** hide
 - Sliders for the number of boats, drift speed, boat size, brightness, the gap between launches, and detail
 - **Keep screen awake** uses the Screen Wake Lock API, which needs HTTPS. GitHub Pages provides it.
 
