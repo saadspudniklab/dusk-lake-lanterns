@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Dusk Lake Lanterns</title>
-<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk in western Singapore, with two scenes: the west coast port with cranes, mangroves, islands and ships, or Jurong Lake Gardens with a pagoda, arched bridge and Jurong East towers. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths, with an optional twinkling Christmas tree on the shore. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
+<meta name="claude:search" content="A full-screen animated projection backdrop of a calm lake at dusk in western Singapore, with two scenes: the west coast port with cranes, mangroves, islands and ships, or Jurong Lake Gardens with a pagoda, arched bridge and Jurong East towers. Little paper boats carrying glowing hand-painted tealight lampshades drift slowly across the water on random paths, with an optional twinkling Christmas tree on the shore. Soft cloud wisps drift across the dusk sky. Viewers can paint or upload their own lampshade designs, which join the boats in rotation. Ambient screensaver, installable web app.">
 <meta name="theme-color" content="#05060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -422,30 +422,60 @@ function drawJurong(x, R, lightsOut) {
   for (let i = 0; i < 4; i++) lightsOut.push({ x: (2 + i * 4) * u, y: HY - hu * 0.7, k: 'warm', ph: R() * 10, p: 6, s: 0.45 });
 }
 
+// ---------- drifting cloud wisps ----------
+let bgSky = null, clouds = [];
+function cloudSprite(R, cw, ch, warm) {
+  const k = 0.5, c = mk(cw * k, ch * k), x = c.getContext('2d'); x.scale(k, k);
+  const col = `${Math.round(150 + warm * 95)},${Math.round(80 + warm * 45)},${Math.round(112 - warm * 30)}`;
+  const n = 10 + Math.floor(R() * 8);
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, bx = cw * (0.1 + t * 0.8 + (R() - 0.5) * 0.08);
+    const env = Math.sin(t * Math.PI); // thicker in the middle, feathered ends
+    const by = ch * (0.5 + (R() - 0.5) * 0.35), rw = cw * (0.08 + R() * 0.1) * (0.6 + env), rh = ch * (0.18 + R() * 0.16) * (0.5 + env);
+    x.save(); x.translate(bx, by); x.scale(rw / 50, rh / 50);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 50);
+    g.addColorStop(0, `rgba(${col},${(0.1 + warm * 0.08) * (0.5 + env)})`); g.addColorStop(1, `rgba(${col},0)`);
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 50, 0, TAU); x.fill(); x.restore();
+  }
+  return c;
+}
+function buildClouds() {
+  const R = mulberry(7);
+  clouds = [];
+  for (let i = 0; i < 11; i++) {
+    const y = HY * (0.3 + R() * 0.58), warm = y / HY;
+    const cw = W * (0.16 + R() * 0.26), ch = H * (0.025 + R() * 0.035);
+    clouds.push({ c: cloudSprite(R, cw, ch, warm), x: R() * (W + cw) - cw, y: y - ch / 2, w: cw, h: ch,
+      v: (2 + R() * 4) * (0.6 + (1 - warm) * 0.8) * (W / 1600), ph: R() * TAU });
+  }
+}
+function drawClouds(dt, t) {
+  for (const c of clouds) {
+    c.x += c.v * dt * S.speed;
+    if (c.x > W) c.x = -c.w;
+    ctx.globalAlpha = 0.85 + 0.15 * Math.sin(t * 0.07 + c.ph);
+    ctx.drawImage(c.c, c.x, c.y, c.w, c.h);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function buildBackground() {
-  bg = mk(W * DPR, H * DPR);
-  const x = bg.getContext('2d'); x.scale(DPR, DPR);
-  // sky
+  // sky layer (behind the drifting clouds)
+  bgSky = mk(W * DPR, (HY + 2) * DPR);
+  let x = bgSky.getContext('2d'); x.scale(DPR, DPR);
   const sk = x.createLinearGradient(0, 0, 0, HY);
   sk.addColorStop(0, '#060a20'); sk.addColorStop(0.32, '#121538'); sk.addColorStop(0.58, '#2f2550');
   sk.addColorStop(0.78, '#663c5a'); sk.addColorStop(0.92, '#a6574c'); sk.addColorStop(1, '#c7744a');
-  x.fillStyle = sk; x.fillRect(0, 0, W, HY + 1);
+  x.fillStyle = sk; x.fillRect(0, 0, W, HY + 2);
   // sun afterglow
   const sx = W * 0.5;
   let gr = x.createRadialGradient(sx, HY, 0, sx, HY, W * 0.42);
   gr.addColorStop(0, 'rgba(255,160,90,.38)'); gr.addColorStop(0.4, 'rgba(220,110,80,.14)'); gr.addColorStop(1, 'rgba(160,70,90,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, W, HY);
-  // clouds lit from below
-  const R = mulberry(7);
-  for (let i = 0; i < 9; i++) {
-    const cy = HY * (0.35 + R() * 0.5), cx = R() * W, rw = W * (0.12 + R() * 0.22), rh = H * (0.006 + R() * 0.012);
-    x.save(); x.translate(cx, cy); x.scale(rw / 100, rh / 100);
-    const c = x.createRadialGradient(0, 0, 0, 0, 0, 100);
-    const warm = cy / HY;
-    c.addColorStop(0, `rgba(${Math.round(150 + warm * 90)},${Math.round(80 + warm * 40)},${Math.round(110 - warm * 30)},${0.16 + warm * 0.12})`);
-    c.addColorStop(1, 'rgba(120,60,100,0)');
-    x.fillStyle = c; x.beginPath(); x.arc(0, 0, 100, 0, TAU); x.fill(); x.restore();
-  }
+  x.fillStyle = gr; x.fillRect(0, 0, W, HY + 2);
+  buildClouds();
+  // everything in front of the clouds: haze, skyline, water, tree
+  bg = mk(W * DPR, H * DPR);
+  x = bg.getContext('2d'); x.scale(DPR, DPR);
   // horizon haze
   gr = x.createLinearGradient(0, HY - H * 0.06, 0, HY + H * 0.02);
   gr.addColorStop(0, 'rgba(210,130,110,0)'); gr.addColorStop(0.75, 'rgba(210,130,110,.16)'); gr.addColorStop(1, 'rgba(210,130,110,0)');
@@ -953,6 +983,10 @@ function frame(now) {
   clock += dt;
   const t = clock * (reduced ? 0.5 : 1);
 
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bgSky, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawClouds(dt * (reduced ? 0.5 : 1), t);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(bg, 0, 0);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
